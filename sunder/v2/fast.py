@@ -1,0 +1,225 @@
+"""SunderNet for playing only, with FP8 from end to end inside the blocks.
+
+PyTorch runs each layer as about 15 separate steps, and every one reads and writes main graphics memory. Here the
+steps between two matrices are merged into one kernel that reads the last matrix's answer and writes the next one's
+FP8 input directly. So nothing is converted twice. What stays in FP16: the running sum (the residual), raw matrix
+outputs, and the attention pattern. Input scales are fixed numbers measured once on real positions.
+"""
+import math, os, sys
+import torch, torch.nn.functional as F
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE)]
+import kernels as K
+
+E4 = torch.float8_e4m3fn
+SRC = r"""
+typedef unsigned short u16; typedef unsigned int u32; typedef long long i64;
+#define D __device__ __forceinline__
+D float h2f(u16 h) { float f; asm("cvt.f32.f16 %0, %1;" : "=f"(f) : "h"(h)); return f; }
+D u16 f2h(float f) { u16 h; asm("cvt.rn.f16.f32 %0, %1;" : "=h"(h) : "f"(f)); return h; }
+D u16 f2e(float hi, float lo) { u16 r; asm("cvt.rn.satfinite.e4m3x2.f32 %0, %1, %2;" : "=h"(r) : "f"(hi), "f"(lo)); return r; }
+D float lo(u32 a) { return h2f((u16)(a & 0xffff)); }
+D float hi(u32 a) { return h2f((u16)(a >> 16)); }
+D u32 two(float l, float h) { return (u32)f2h(l) | ((u32)f2h(h) << 16); }
+D float wsum(float a) { for (int k = 16; k; k >>= 1) a += __shfl_xor_sync(0xffffffffu, a, k); return a; }
+
+// x += r + bias (if there is an r), then layer norm, then FP8. One warp per square.
+extern "C" __global__ void f_norm(u32* x, const u32* r, const float* bias, const float* g, const float* b, double upd, u16* out, int d, int rows, int add) {
+    float up = (float)upd;
+    i64 row = (i64)blockIdx.x * (blockDim.x / 32) + threadIdx.x / 32; int lane = threadIdx.x % 32, n = d / 64;
+    if (row >= rows) return;
+    float v[32], s = 0, q = 0; i64 at = row * (d / 2) + lane;
+    for (int k = 0; k < n; k++) {
+        u32 a = x[at + k * 32]; float l = lo(a), h = hi(a);
+        if (add) { u32 c = r[at + k * 32]; int i = (k * 32 + lane) * 2; l += lo(c) + bias[i]; h += hi(c) + bias[i + 1]; x[at + k * 32] = two(l, h); }
+        v[2 * k] = l; v[2 * k + 1] = h; s += l + h;
+    }
+    float mean = wsum(s) / d;
+    for (int k = 0; k < 2 * n; k++) { v[k] -= mean; q += v[k] * v[k]; }
+    float inv = 1.0f / sqrtf(wsum(q) / d + 1e-5f);
+    for (int k = 0; k < n; k++) { int i = (k * 32 + lane) * 2; out[at + k * 32] = f2e((v[2 * k + 1] * inv * g[i + 1] + b[i + 1]) * up, (v[2 * k] * inv * g[i] + b[i]) * up); }
+}
+
+// bias, GELU, FP8
+extern "C" __global__ void f_gelu(const u32* u, const float* bias, double upd, u16* out, int d, int pairs) {
+    float up = (float)upd;
+    i64 i = (i64)blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= pairs) return;
+    int c = (int)(i % (d / 2)) * 2; u32 a = u[i]; float l = lo(a) + bias[c], h = hi(a) + bias[c + 1];
+    l = 0.5f * l * (1.0f + erff(l * 0.70710678f)); h = 0.5f * h * (1.0f + erff(h * 0.70710678f));
+    out[i] = f2e(h * up, l * up);
+}
+
+// One head of one position per block, one query square per thread. Heads of 16 numbers.
+// The softmax is taken on the fly against the best score so far, so no list of scores has to be kept.
+#define FMA4(a, b) fmaf(a[0], b.x, fmaf(a[1], b.y, fmaf(a[2], b.z, a[3] * b.w)))
+D float dot16(const float* q, const float4* k) { float4 a = k[0], b = k[1], c = k[2], d = k[3]; return FMA4(q, a) + FMA4((q + 4), b) + FMA4((q + 8), c) + FMA4((q + 12), d); }
+D void mix(float* o, float& top, float& sum, float s, const float4* v) {
+    if (s > top) { float f = expf(top - s); sum *= f; top = s; for (int k = 0; k < 16; k++) o[k] *= f; }
+    float p = expf(s - top); sum += p;
+    for (int k = 0; k < 4; k++) { float4 a = v[k]; o[4 * k] = fmaf(p, a.x, o[4 * k]); o[4 * k + 1] = fmaf(p, a.y, o[4 * k + 1]); o[4 * k + 2] = fmaf(p, a.z, o[4 * k + 2]); o[4 * k + 3] = fmaf(p, a.w, o[4 * k + 3]); }
+}
+extern "C" __global__ void f_attn(const u32* qkv, const float* bias, const u32* mask, double upd, u16* out, int d, int heads) {
+    float up = (float)upd;
+    __shared__ float4 key[64][4], val[64][4];
+    int i = threadIdx.x, h = blockIdx.x % heads; i64 n = blockIdx.x / heads;
+    const u32* row = qkv + ((n * 64 + i) * 3 * d + h * 16) / 2; const float* bb = bias + h * 16;
+    float q[16], o[16];
+    #pragma unroll
+    for (int k = 0; k < 4; k++) {
+        uint2 a = *(const uint2*)(row + 2 * k), b = *(const uint2*)(row + d / 2 + 2 * k), c = *(const uint2*)(row + d + 2 * k);
+        float4 x = *(const float4*)(bb + 4 * k), y = *(const float4*)(bb + d + 4 * k), z = *(const float4*)(bb + 2 * d + 4 * k);
+        q[4 * k] = (lo(a.x) + x.x) * 0.25f; q[4 * k + 1] = (hi(a.x) + x.y) * 0.25f; q[4 * k + 2] = (lo(a.y) + x.z) * 0.25f; q[4 * k + 3] = (hi(a.y) + x.w) * 0.25f;
+        key[i][k] = make_float4(lo(b.x) + y.x, hi(b.x) + y.y, lo(b.y) + y.z, hi(b.y) + y.w);
+        val[i][k] = make_float4(lo(c.x) + z.x, hi(c.x) + z.y, lo(c.y) + z.z, hi(c.y) + z.w);
+        o[4 * k] = o[4 * k + 1] = o[4 * k + 2] = o[4 * k + 3] = 0;
+    }
+    __syncthreads();
+    const uint4* m = (const uint4*)(mask + ((i64)blockIdx.x * 64 + i) * 32);
+    float top = -1e30f, sum = 0;
+    for (int j = 0; j < 64; j += 8) {
+        uint4 a = m[j / 8];
+        mix(o, top, sum, lo(a.x) + dot16(q, key[j]), val[j]);         mix(o, top, sum, hi(a.x) + dot16(q, key[j + 1]), val[j + 1]);
+        mix(o, top, sum, lo(a.y) + dot16(q, key[j + 2]), val[j + 2]); mix(o, top, sum, hi(a.y) + dot16(q, key[j + 3]), val[j + 3]);
+        mix(o, top, sum, lo(a.z) + dot16(q, key[j + 4]), val[j + 4]); mix(o, top, sum, hi(a.z) + dot16(q, key[j + 5]), val[j + 5]);
+        mix(o, top, sum, lo(a.w) + dot16(q, key[j + 6]), val[j + 6]); mix(o, top, sum, hi(a.w) + dot16(q, key[j + 7]), val[j + 7]);
+    }
+    sum = up / sum;
+    uint4 w;
+    #define PAIR(k) ((u32)f2e(o[4 * k + 1] * sum, o[4 * k] * sum) | ((u32)f2e(o[4 * k + 3] * sum, o[4 * k + 2] * sum) << 16))
+    w.x = PAIR(0); w.y = PAIR(1); w.z = PAIR(2); w.w = PAIR(3);
+    *(uint4*)(out + ((n * 64 + i) * d + h * 16) / 2) = w;
+}
+"""
+_k = {}
+
+
+def launch(name, groups, size, *args):
+    if name not in _k:
+        K.kernel("k_load")                                               # sets up the stand-in CUDA folder
+        _k[name] = torch.cuda._compile_kernel(SRC, name)
+    _k[name]((groups, 1, 1), (size, 1, 1), list(args))
+
+
+class Mat:
+    """One weight matrix in FP8, with a fixed input scale."""
+
+    def __init__(self, lin, peak, fast=False, room=1.2, mean=None):
+        w = lin.weight.detach().float(); self.cols = len(w); w = F.pad(w, (0, 0, 0, -len(w) % 16)); sw = w.abs().max() / 448
+        self.w, self.sw, self.fast = (w / sw).to(E4).t(), sw, fast
+        self.up = float(448 / (peak * room)); self.sx = torch.tensor(1 / self.up, device=w.device, dtype=torch.float32)
+        self.bias = None if lin.bias is None else lin.bias.detach().float().contiguous()
+        if mean is not None:                                             # rounding the weights shifts each output a little on average: take that back out
+            self.bias = (self.bias + (w - self.w.t().contiguous().float() * sw)[:self.cols] @ mean.float()).contiguous()
+
+    def __call__(self, x): return torch._scaled_mm(x, self.w, self.sx, self.sw, out_dtype=torch.float16, use_fast_accum=self.fast)
+
+
+class FastNet:
+    """Built from a trained SunderNet (in FP16) and some real positions (planes) to measure the scales on."""
+
+    @torch.no_grad()
+    def __init__(self, net, x, fast=False, chunk=None):
+        self.net, self.d, self.h, self.chunk, self.vol = net, net.d, net.blocks[0].h, chunk, None
+        assert self.d == self.h * 16 and self.d % 64 == 0
+        peak, mean, hooks = {}, {}, []
+        for i, b in enumerate(net.blocks):
+            for n, m in (("qkv", b.qkv), ("out", b.out), ("a", b.a), ("b", b.b)):
+                def look(m, a, k=(i, n)):
+                    peak[k] = max(peak.get(k, 0.0), float(a[0].abs().max())); mean[k] = mean.get(k, 0) + a[0].float().mean((0, 1)) * len(a[0]) / len(x)
+                hooks.append(m.register_forward_pre_hook(look))
+        for part in x.split(512): net(part)
+        for h in hooks: h.remove()
+        self.layers = []
+        for i, b in enumerate(net.blocks):
+            f = lambda t: t.detach().float().contiguous()
+            sq = Mat(b.smol.a, peak[i, "qkv"], fast)
+            self.layers.append((b, Mat(b.qkv, peak[i, "qkv"], fast, mean=mean[i, "qkv"]), Mat(b.out, peak[i, "out"], fast, mean=mean[i, "out"]), Mat(b.a, peak[i, "a"], fast, mean=mean[i, "a"]), Mat(b.b, peak[i, "b"], fast, mean=mean[i, "b"]), sq,
+                                f(b.n1.weight), f(b.n1.bias), f(b.n2.weight), f(b.n2.bias)))
+
+    def blocks(self, x, first=0, last=None):
+        """x: [squares, d] FP16, changed in place. Returns a new tensor, after layers first..last-1."""
+        M, d, h, n = len(x), self.d, self.h, len(x) // 64
+        y8, z8 = torch.empty((M, d), dtype=E4, device="cuda"), torch.empty((M, 2 * d), dtype=E4, device="cuda")
+        r, rb = None, None
+        for b, qkv, out, up, down, sq, g1, b1, g2, b2 in self.layers[first:last]:
+            launch("f_norm", (M + 7) // 8, 256, x, x if r is None else r, g1 if r is None else rb, g1, b1, qkv.up, y8, d, M, int(r is not None))
+            t = qkv(y8); s = b.smol
+            c = s.n1(F.gelu(s.b(sq(y8)[:, :sq.cols].reshape(n, -1)))); c = s.n2(F.gelu(s.c(c))).view(-1, s.gen)
+            mask = self.net.unfold(c)
+            launch("f_attn", n * h, 64, t, qkv.bias, mask, out.up, y8, d, h)
+            launch("f_norm", (M + 7) // 8, 256, x, out(y8), out.bias, g2, b2, up.up, y8, d, M, 1)
+            launch("f_gelu", (M * d + 255) // 256, 256, up(y8), up.bias, down.up, z8, 2 * d, M * d)
+            r, rb = down(z8), down.bias
+        return x + r + rb.half()
+
+    def enter(self, x): return (self.net.inp(x) + self.net.pos).view(-1, self.d).contiguous()
+
+    def body(self, x): return self.answer(self.blocks(self.enter(x)))
+
+    def answer(self, x):
+        net, n = self.net, len(x) // 64; x = net.norm(x.view(n, 64, self.d))
+        y = F.gelu(net.v1(x.mean(1))); p = net.wdl(y).float().softmax(1)
+        moves = net.src(x) @ net.dst(x).transpose(1, 2) / math.sqrt(self.d)
+        out = p[:, 0] - p[:, 2], moves.flatten(1), net.under(x), p[:, 1], F.softplus(net.left(y)).squeeze(1)
+        return out if self.vol is None else (*out, self.vol(x.float()))
+
+    def __call__(self, x):
+        if not self.chunk or len(x) <= self.chunk: return self.body(x)
+        return tuple(torch.cat(a) for a in zip(*(self.body(p) for p in x.split(self.chunk))))
+
+
+class TwoSpeed:
+    """Layers 1-2 on every position, then layers 3-8 only on the `keep` positions per batch that need them most.
+
+    "Need" is how wrong the early answer expects to be, times how much the search cares about that line. The root always
+    gets the full net. Everything has a fixed size, so it still records as a single CUDA graph."""
+
+    @torch.no_grad()
+    def __init__(self, net, early, x, keep, at=2, care=1.0):
+        self.f, self.early, self.keep, self.at, self.care, self.s, self.d = FastNet(net, x), early, keep, at, care, None, net.d
+        if early.own: self.own = FastNet(early, torch.cat([self.f.blocks(self.f.enter(p), 0, at) for p in x.split(512)]).view(len(x), 64, net.d))
+
+    def quick(self, h):
+        e, n = self.early, len(h) // 64
+        x = e.norm((self.own.blocks(h.clone()) if e.own else h).view(n, 64, self.d)); y = F.gelu(e.v1(x.mean(1))); p = e.wdl(y).float().softmax(1)
+        moves = (e.src(x) @ e.dst(x).transpose(1, 2) / math.sqrt(self.d)).flatten(1); bad = e.doubt(y).float().exp()
+        return [p[:, 0] - p[:, 2], moves, e.under(x), p[:, 1], F.softplus(e.left(y)).squeeze(1)], bad[:, 0] + 0.3 * bad[:, 1]
+
+    def need(self, doubt):
+        if self.s is None: return doubt
+        s = self.s; node = s.enode.clamp(min=0).long(); par = s.parent[node].long()
+        return torch.where(s.enode < 0, -1.0, torch.where(s.depth[node] == 0, 1e30, doubt * (-self.care * s.nprice[par]).exp()))
+
+    def __call__(self, x):
+        h = self.f.blocks(self.f.enter(x), 0, self.at); out, doubt = self.quick(h)
+        if self.keep:
+            i = self.need(doubt).topk(self.keep, sorted=False).indices
+            deep = self.f.answer(self.f.blocks(h.view(len(x), -1)[i].view(-1, self.d).contiguous(), self.at))
+            for a, b in zip(out, deep): a.index_copy_(0, i, b.to(a.dtype))
+        return tuple(out)
+
+
+class Recorded:
+    """The whole net as one CUDA graph: the CPU sends a single 'replay' instead of about 170 separate launches. Fixed batch size."""
+
+    def __init__(self, net, x, own=False):
+        self.net = net                                                   # the recording reads the net's own memory, so the net has to stay alive
+        self.x = x if own else x.clone(); net(self.x); net(self.x); torch.cuda.synchronize(); self.g = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(self.g): self.out = net(self.x)
+
+    def __call__(self, x):
+        if x is not self.x: self.x.copy_(x)
+        self.g.replay(); return self.out
+
+
+def sample():
+    """4,096 of V1's own positions, for measuring the FP8 input scales. Kept in a small file so an engine doesn't need the whole training set."""
+    from net import planes
+    return planes(torch.load(os.path.join(HERE, "sample.pt"), map_location="cuda", weights_only=True), torch.float16)
+
+
+@torch.inference_mode()
+def attach(search, fast):
+    """Make a Search use the recorded fast net, reading the search's own input buffer directly."""
+    if isinstance(fast, TwoSpeed): fast.s = search
+    search.net = Recorded(fast, search.x, own=True); return search

@@ -1,0 +1,61 @@
+# Large or third-party data: never committed
+runs/
+syzygy/
+stockfish/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.npz
+*.npy
+*.zip
+*.7z
+*.tar*
+*.rtbw
+*.rtbz
+*.pgn
+
+# Images, screenshots, video
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.webp
+*.mp4
+
+# Built files
+*.exe
+*.dll
+*.lib
+*.pdb
+*.so
+*.o
+*.obj
+__pycache__/
+*.pyc
+
+# Logs and run output
+*.log
+*.output
+*.jsonl
+log.txt
+STOP
+
+# Personal, local and temporary files
+.env*
+*.pem
+*.key
+credentials*
+secrets*
+*.local.*
+*_local.*
+scratch*/
+tmp/
+*.tmp
+.claude/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

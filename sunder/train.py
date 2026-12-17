@@ -1,0 +1,211 @@
+"""SUNDER learns from its own games, starting from random weights.
+
+    python sunder/train.py --hours 8            start, or carry on where the last run stopped
+Create a file called STOP in the run folder to finish cleanly. Progress is in log.txt and elo.jsonl.
+
+The only teachers are the rules of chess and the Syzygy tables. Stockfish is used to measure strength, never to train.
+"""
+import argparse, json, math, os, sys, time
+
+import torch
+
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import kernels as K
+from arena import NetPlayer, RandomPlayer, StockfishPlayer, elo, match
+from net import SunderNet, load, losses, planes
+from selfplay import SelfPlay, Tables
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--run", default=os.path.join(HERE, "..", "runs", "main"))
+ap.add_argument("--hours", type=float, default=8)
+ap.add_argument("--size", default="medium")
+ap.add_argument("--slots", type=int, default=4096)
+ap.add_argument("--deep", type=int, default=256)
+ap.add_argument("--fast", type=int, default=32)
+ap.add_argument("--rounds", type=int, default=256, help="self-play rounds between training bursts")
+ap.add_argument("--reuse", type=float, default=6, help="times each position is trained on")
+ap.add_argument("--batch", type=int, default=2048)
+ap.add_argument("--lr", type=float, default=1e-3)
+ap.add_argument("--gen-minutes", type=float, default=20, help="time between saved generations")
+ap.add_argument("--fill", type=int, default=300_000, help="positions to collect before training starts")
+ap.add_argument("--games", type=int, default=300, help="games in each Elo check")
+a = ap.parse_args()
+os.makedirs(a.run, exist_ok=True)
+at = lambda name: os.path.join(a.run, name)
+
+
+def say(*text):
+    line = time.strftime("%H:%M:%S  ") + " ".join(str(t) for t in text)
+    print(line, flush=True)
+    with open(at("log.txt"), "a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+def save(path, what):
+    torch.save(what, path + ".tmp")
+    os.replace(path + ".tmp", path)
+
+
+LADDER = [1320, 1600, 2000, 2400, 2800, None]     # Stockfish's Elo cap, a step up after every clean sweep. None is no cap.
+RING = ["rpos", "rres", "rleft", "rpol", "rmove", "rprob", "odd"]
+
+
+def main():
+    torch.manual_seed(0)
+    torch.backends.cuda.matmul.allow_tf32 = True
+    net = SunderNet(a.size).cuda()
+    smooth = SunderNet(a.size).cuda()                                    # a running average of the weights: steadier, and what plays
+    player = SunderNet(a.size).cuda().half().eval()
+    decay = [p for p in net.parameters() if p.ndim == 2]
+    rest = [p for p in net.parameters() if p.ndim != 2]
+    opt = torch.optim.AdamW([{"params": decay, "weight_decay": 0.01}, {"params": rest, "weight_decay": 0.0}], lr=a.lr, betas=(0.9, 0.98), fused=True)
+    st = {"gen": 0, "step": 0, "elo": 0.0, "moves": 0, "games": 0, "hours": 0.0}
+    old = torch.load(at("trainer.pt"), map_location="cuda", weights_only=True) if os.path.exists(at("trainer.pt")) else None
+    if old:
+        net.load_state_dict(old["net"]); smooth.load_state_dict(old["smooth"]); opt.load_state_dict(old["opt"]); st = old["state"]
+        if "rung" not in st and os.path.exists(at("elo.jsonl")):         # runs from before the ladder only ever played 1320
+            with open(at("elo.jsonl")) as f:
+                st["rung"] = int(any(json.loads(l).get("vs_sf1320") == [40, 0, 0] for l in f if l.strip()))
+    else:
+        smooth.load_state_dict(net.state_dict())
+
+    @torch.no_grad()
+    def publish():
+        for p, q in zip(player.parameters(), smooth.parameters()):
+            p.copy_(q)
+
+    publish()
+    if not old:
+        save(at("gen_0000.pt"), {"size": a.size, "net": smooth.state_dict(), "gen": 0})
+    sp = SelfPlay(torch.compile(player), Tables(os.path.join(HERE, "..", "syzygy")), slots=a.slots, deep=a.deep, fast=a.fast, seed=1000 + st["step"])
+    if old and os.path.exists(at("positions.pt")):
+        ring = torch.load(at("positions.pt"), map_location="cuda", weights_only=True)
+        n, m = len(ring["rpos"]), len(ring["rmove"])
+        for k in RING:
+            getattr(sp, k)[:len(ring[k])] = ring[k]
+        sp.head[0], sp.head[1], sp.head[2] = n, m, len(ring["odd"])
+        del ring
+    say(f"SUNDER {a.size} net, {sum(p.numel() for p in net.parameters()) / 1e6:.2f}M weights, generation {st['gen']}, "
+        f"{'carrying on' if old else 'starting from random weights'}, {a.slots} games at once, {a.hours:g} hours")
+
+    t0 = last_gen = last_say = time.time()
+    last, owed, sums, count = sp.counts(), 0.0, [0.0] * 5, 0
+    base_moves, base_games, base_hours = st["moves"] - last["moves"], st["games"] - last["games"], st["hours"]
+    said, kl_at = dict(last), 0.0
+    while True:
+        c = sp.play(a.rounds)
+        fresh, last = c["positions"] - last["positions"], c
+        if c["positions"] >= a.fill:
+            owed += min(fresh, 4 * a.fill) * a.reuse / a.batch
+            net.train()
+            acc = torch.zeros(5, device="cuda")
+            for _ in range(int(owed)):
+                pos, res, left, mv, pr, ok = sp.sample(a.batch)
+                s = K.to_bytes(pos)
+                x = planes(s, torch.float32)
+                turn = (torch.rand(len(s), device="cuda") < 0.5) & (s[:, 64:68] == 0).all(1)          # chess is the same in a mirror
+                x = torch.where(turn[:, None, None], x.view(-1, 8, 8, 18).flip(2).reshape(-1, 64, 18), x)
+                mv = torch.where(turn[:, None], mv ^ 0b000111000111, mv)
+                for g in opt.param_groups:
+                    g["lr"] = a.lr * min(1, (st["step"] + 1) / 1000)
+                with torch.autocast("cuda", torch.bfloat16):
+                    value, pol, under, length, gap = losses(net, x, res, left, mv, pr, ok)
+                    total = value + pol + under + 0.1 * length
+                opt.zero_grad(set_to_none=True)
+                total.backward()
+                torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+                opt.step()
+                st["step"] += 1
+                w = min(0.999, (1 + st["step"]) / (10 + st["step"]))
+                with torch.no_grad():
+                    torch._foreach_lerp_(list(smooth.parameters()), list(net.parameters()), 1 - w)
+                acc += torch.stack([value.detach(), pol.detach(), under.detach(), length.detach(), gap.detach()])
+                count += 1
+                owed -= 1
+            sums = [p + q for p, q in zip(sums, acc.tolist())]
+            publish()
+        st["moves"], st["games"], st["hours"] = base_moves + c["moves"], base_games + c["games"], base_hours + (time.time() - t0) / 3600
+        # keep "surprising" rare enough to mean something, however good or bad the net is
+        kl, dv = (float(v) for v in sp.tally[:2] / max(1, c["deep"] - said["deep"]))
+        stop = os.path.exists(at("STOP")) or time.time() - t0 > a.hours * 3600
+        if time.time() - last_say > 60 or stop:
+            dt, d = time.time() - last_say, {k: c[k] - said[k] for k in c}
+            if not math.isfinite(sum(sums)):
+                raise SystemExit("The losses are no longer numbers. Stopping before this gets saved.")
+            m = [v / max(1, count) for v in sums]
+            g = max(1, d["games"])
+            say(f"gen {st['gen']}+  step {st['step']:,}  {d['moves'] / dt:,.0f} moves/s  {d['games'] / dt:.1f} games/s, {d['plies'] / g:.0f} plies each  "
+                f"mate {100 * d['mates'] / g:.0f}% draw {100 * d['draws'] / g:.0f}% (too long {100 * d['long'] / g:.0f}%) tables {100 * d['table'] / g:.0f}%  from surprises {100 * d['from_surprise'] / g:.0f}%  |  "
+                f"result loss {m[0]:.3f}  policy gap {m[4]:.3f}  length {m[3]:.3f}  |  search moved score {dv:.2f}, policy {kl:.2f}; surprises {100 * d['surprises'] / max(1, d['deep']):.0f}%")
+            if d["deep"]:
+                sp.set_surprise(max(0.3, 2.0 * kl))
+            sp.tally.zero_(); said, sums, count, last_say = dict(c), [0.0] * 5, 0, time.time()
+        if (time.time() - last_gen > a.gen_minutes * 60 or stop) and st["step"] > 0:
+            st["gen"] += 1
+            name = at(f"gen_{st['gen']:04d}.pt")
+            save(name, {"size": a.size, "net": smooth.state_dict(), "gen": st["gen"]})
+            check(st, name)
+            keep, keep_p = min(int(sp.head[0]), sp.R), min(int(sp.head[1]), sp.RP)
+            if int(sp.head[0]) <= sp.R and int(sp.head[1]) <= sp.RP:     # simple while the buffers haven't wrapped round
+                ring = {"rpos": sp.rpos[:keep], "rres": sp.rres[:keep], "rleft": sp.rleft[:keep], "rpol": sp.rpol[:keep], "rmove": sp.rmove[:keep_p], "rprob": sp.rprob[:keep_p]}
+            else:                                                        # oldest first, policies renumbered
+                i = torch.arange(int(sp.head[0]) - keep, int(sp.head[0]), device="cuda") % sp.R
+                j = torch.arange(int(sp.head[1]) - keep_p, int(sp.head[1]), device="cuda") % sp.RP
+                p = sp.rpol[i] - (int(sp.head[1]) - keep_p)
+                ring = {"rpos": sp.rpos[i], "rres": sp.rres[i], "rleft": sp.rleft[i], "rpol": torch.where(sp.rpol[i] < 0, -1, p).clamp(min=-1), "rmove": sp.rmove[j], "rprob": sp.rprob[j]}
+            ring["odd"] = sp.odd[:min(int(sp.head[2]), sp.NODD)]
+            save(at("positions.pt"), {k: v.cpu() for k, v in ring.items()})
+            save(at("trainer.pt"), {"net": net.state_dict(), "smooth": smooth.state_dict(), "opt": opt.state_dict(), "state": st})
+            del ring
+            torch.cuda.empty_cache()
+            last_gen = last_say = time.time()
+            said = sp.counts(); sp.tally.zero_()
+        if stop:
+            say("Finished cleanly. Run the same command to carry on.")
+            return
+
+
+def check(st, name):
+    """How strong is this generation? Against the last one, a random mover early on, and Stockfish."""
+    t, g = time.time(), st["gen"]
+    me = NetPlayer(load(name)[0], a.games // 2)
+    prev = NetPlayer(load(at(f"gen_{g - 1:04d}.pt"))[0], a.games // 2)
+    r = match(me, prev, a.games, seed=g)
+    diff, err = elo(r)
+    st["elo"] += diff
+    row = {"gen": g, "hours": round(st["hours"], 2), "moves": st["moves"], "games": st["games"], "steps": st["step"], "vs_last": r, "diff": round(diff), "err": round(err), "ladder": round(st["elo"])}
+    text = f"generation {g} vs {g - 1}: +{r[0]} ={r[1]} -{r[2]}, Elo {diff:+.0f} +/- {err:.0f}"
+    del prev
+    torch.cuda.empty_cache()
+    if g <= 3:
+        r = match(me, RandomPlayer(g), 100, seed=g); row["vs_random"] = r; text += f"; vs a random mover +{r[0]} ={r[1]} -{r[2]}"
+    if g % 3 == 0:
+        deep = NetPlayer(load(name)[0], 20, nodes=800, picks=16)
+        rung = st.get("rung", 0)
+        while True:                                                      # win every game and the next level starts straight away
+            level = LADDER[rung]
+            sf = StockfishPlayer(level)
+            try:
+                r = match(deep, sf, 40, seed=g)
+            finally:
+                sf.close()
+            swept = r[1] + r[2] == 0
+            row.setdefault("vs_sf", []).append({"level": level, "result": r})
+            text += f"; vs {'full-strength Stockfish' if level is None else f'Stockfish at {level}'} (0.05s a move) +{r[0]} ={r[1]} -{r[2]}"
+            if not swept or rung == len(LADDER) - 1:
+                break
+            rung += 1
+        st["rung"] = rung
+        d, e = elo(r)
+        lone = swept or r[0] + r[1] == 0                                 # a clean sweep only gives a bound, not a rating
+        row["sf_scale"] = None if lone or level is None else round(level + d)
+        if row["sf_scale"] is not None:
+            text += f", about {level + d:.0f} +/- {e:.0f}"
+        del deep
+    with open(at("elo.jsonl"), "a") as f:
+        f.write(json.dumps(row) + "\n")
+    say(f"*** {text}  (took {time.time() - t:.0f}s)")
+
+
+if __name__ == "__main__":
+    main()
