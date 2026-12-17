@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Kingsgrove: a self-taught chess engine on one GPU" width="100%">
+  <img src="docs/banner.svg" alt="kingsgrove: a grid of search trees on a chessboard, one of them green and crowned. Thousands of trees, one move." width="100%">
 </p>
 
 <p align="center">
