@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="kingsgrove: a chessboard with the layers of a neural net stacked above it; attention spreads out from the king, and one green line runs up through every layer to the best move." width="100%">
+  <img src="docs/banner.svg" alt="kingsgrove: a chessboard with the layers of a neural net stacked above it as glass planes; on each layer the squares it attends to rise as blocks spreading out from the king, and one green line runs up through every layer to the best move." width="100%">
 </p>
 
 <p align="center">
