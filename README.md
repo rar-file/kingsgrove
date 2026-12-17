@@ -1,8 +1,23 @@
-<p align="center"><img src="docs/banner.svg" alt="Kingsgrove: a self-taught chess engine that runs on one graphics card" width="100%"></p>
+<p align="center">
+  <img src="docs/banner.svg" alt="Kingsgrove: a self-taught chess engine on one GPU" width="100%">
+</p>
+
+<p align="center">
+  <img alt="rating 2560" src="https://img.shields.io/badge/rating-2560-2E6B30?style=flat-square">
+  <img alt="one RTX 5060 Ti" src="https://img.shields.io/badge/GPU-one_RTX_5060_Ti-2E6B30?style=flat-square">
+  <img alt="python 3.14" src="https://img.shields.io/badge/python-3.14-0A0A0A?style=flat-square">
+  <img alt="Stockfish labels: 0" src="https://img.shields.io/badge/stockfish_labels-0-0A0A0A?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#results-so-far">Results</a> ·
+  <a href="#running-it">Running it</a>
+</p>
 
 # Kingsgrove
 
-A self-taught chess engine on one gaming GPU, where every idea has to win a match to stay.
+**A self-taught chess engine on one gaming GPU, where every idea has to win a match to stay.**
 
 Kingsgrove does nearly all of its work on the graphics card: the rules, the search and the net. It learns only from its own games and the Syzygy endgame tables. Stockfish is used to measure strength, never to train. A grove because it grows thousands of search trees side by side; the king because that's what every game is about.
 
@@ -12,7 +27,9 @@ Built and tested on an RTX 5060 Ti 16 GB with a Ryzen 7 5800X, on Windows 11, wi
 
 ## How it works
 
-<p align="center"><img src="docs/how.svg" alt="The CPU queues one replay a round; the GPU chooses lines, asks the net, passes scores up and prices every line; self-play, endgame tables and training make a new net; Stockfish only measures strength." width="100%"></p>
+<p align="center">
+  <img src="docs/how.svg" alt="The CPU queues one replay a round; the GPU chooses lines, asks the net, passes scores up and prices every line; self-play, endgame tables and training make a new net; Stockfish only measures strength." width="100%">
+</p>
 
 - **Rules on the GPU** (`sunder/kernels.py`): bitboard move generation and Zobrist hashing in CUDA C++. They match the published perft counts and python-chess move for move.
 - **Search on the GPU** (`sunder/search.py`): many trees side by side with no waiting on the CPU inside a round. One tree for a match game, thousands for self-play. Proven wins and losses are tracked exactly.
