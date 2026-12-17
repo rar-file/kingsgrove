@@ -92,7 +92,7 @@ def tree_svg(items, hot, op):
     return o
 
 
-def banner():
+def banner_rank():
     """The grove: the first rank of a chessboard with a search tree on every square, all grown on the same lattice,
     the way the GPU runs them side by side. Each tree's chosen line is heavier. The king's tree, on g1 where the king
     castles, is green; its chosen line keeps climbing (it searched deeper) and ends in the king's cross."""
@@ -252,6 +252,90 @@ def results():
     b.append(mono(L, H - 26, "DOT: RATING · BAR: 95% RANGE · 0.25 S A MOVE · 30 OPENINGS, BOTH COLOURS · NOT OFFICIAL RATINGS", 16, 0.5, ls=1))
     return svg(W, H, "Rating on Stockfish's UCI_Elo scale: V1 2117 (95% range 2051 to 2186); V2 2560 (95% range 2495 to 2629). Real-time games at 0.25 seconds a move, 30 openings with both colours. Not official ratings.", b)
 
+
+def banner():
+    """The board and the net above it: an isometric chessboard, and three glass planes for the net's layers. On each
+    plane the squares the net attends to spread wider from the king; faint lines fan up between the layers, and one green
+    line runs straight up through all of them, the move it chose."""
+    W, H = 1200, 600; rng = random.Random(8); o = []
+    A, Bh, CX, CY = 26, 13.5, 846, 424                                   # half-width and half-height of one square, board centre
+
+    def iso(x, y, z=0.0): return CX + (x - y) * A, CY + (x + y - 8) * Bh - z
+    def poly(pts, **k): return "<polygon points=\"" + " ".join(f"{a:.1f},{b:.1f}" for a, b in pts) + "\" " + " ".join(f'{kk.replace("_", "-")}="{v}"' for kk, v in k.items()) + "/>"
+    def cell(i, j, z): return [iso(i, j, z), iso(i + 1, j, z), iso(i + 1, j + 1, z), iso(i, j + 1, z)]
+    def mid(i, j, z): return iso(i + 0.5, j + 0.5, z)
+    # a technical frame: hairlines right across, registration crosses
+    for x in (40, W - 40): o.append(f'<line x1="{x}" y1="0" x2="{x}" y2="{H}" stroke="{INK}" stroke-width="1" opacity="0.12"/>')
+    for y in (40, H - 40): o.append(f'<line x1="0" y1="{y}" x2="{W}" y2="{y}" stroke="{INK}" stroke-width="1" opacity="0.12"/>')
+    for x in (W // 2,): o.append(f'<line x1="{x}" y1="0" x2="{x}" y2="40" stroke="{INK}" opacity="0.12"/><line x1="{x}" y1="{H - 40}" x2="{x}" y2="{H}" stroke="{INK}" opacity="0.12"/>')
+    for y in (H // 2,): o.append(f'<line x1="0" y1="{y}" x2="40" y2="{y}" stroke="{INK}" opacity="0.12"/><line x1="{W - 40}" y1="{y}" x2="{W}" y2="{y}" stroke="{INK}" opacity="0.12"/>')
+    for x, y in ((84, 84), (W - 84, 84), (84, H - 84), (W - 84, H - 84)):
+        o.append(f'<path d="M{x - 11} {y} H{x + 11} M{x} {y - 11} V{y + 11}" stroke="{INK}" stroke-width="1.2" opacity="0.3"/>')
+    # the board: a slab with layered edges, then the squares
+    T = 22; near = [iso(8, 0), iso(8, 8), iso(0, 8)]
+    o.append(poly([iso(8, 0), iso(8, 8), (iso(8, 8)[0], iso(8, 8)[1] + T), (iso(8, 0)[0], iso(8, 0)[1] + T)], fill="#1A1A1A"))
+    o.append(poly([iso(0, 8), iso(8, 8), (iso(8, 8)[0], iso(8, 8)[1] + T), (iso(0, 8)[0], iso(0, 8)[1] + T)], fill=INK))
+    for k in (8, 13, 18):
+        for a, b in ((near[0], near[1]), (near[1], near[2])): o.append(f'<line x1="{a[0]:.1f}" y1="{a[1] + k:.1f}" x2="{b[0]:.1f}" y2="{b[1] + k:.1f}" stroke="{PAPER}" stroke-width="1.3" opacity="0.8"/>')
+    for i in range(8):
+        for j in range(8): o.append(poly(cell(i, j, 0), fill=INK if (i + j) % 2 else "#FBFAF6"))
+    o.append(poly(cell(0, 0, 0)[:1] + [iso(8, 0), iso(8, 8), iso(0, 8)], fill="none", stroke=INK, stroke_width="1.5"))
+    K = (4, 6)                                                           # the king's square
+    o.append(poly(cell(*K, 0), fill="none", stroke=GREEN, stroke_width="2.5"))
+    # the king, drawn flat-on, standing on its square
+    kx, ky = mid(*K, 0)
+    o.append(f'<g transform="translate({kx:.1f} {ky:.1f})" fill="{INK}" stroke="{PAPER}" stroke-width="1.2">'
+             '<ellipse cx="0" cy="-2" rx="15" ry="5.5"/><path d="M-12 -5 L-9 -14 L9 -14 L12 -5 Z"/><path d="M-8 -14 L-5 -40 L5 -40 L8 -14 Z"/>'
+             '<ellipse cx="0" cy="-41" rx="9" ry="3.5"/><path d="M-7 -43 Q-9 -55 0 -58 Q9 -55 7 -43 Z"/><rect x="-2" y="-72" width="4" height="15"/><rect x="-6.5" y="-67.5" width="13" height="4"/></g>')
+    # the net's layers: which squares each one attends to spreads out from the king
+    Z = (112, 184, 256); names = ("BLOCK 1", "BLOCK 4", "BLOCK 8")
+    act = []
+    for n, z in enumerate(Z):
+        reach = 1.6 + 1.5 * n; got = {}
+        for i in range(8):
+            for j in range(8):
+                d = ((i - K[0]) ** 2 + (j - K[1]) ** 2) ** 0.5; w = max(0.0, 1 - d / reach) * rng.uniform(0.55, 1.0)
+                if rng.random() < 0.06 * n: w = max(w, rng.uniform(0.25, 0.5))        # a few far squares light up too
+                if w > 0.12: got[i, j] = w
+        act.append(got)
+    prev = [(K, 1.0)]
+    for n, z in enumerate(Z):
+        below = 0 if n == 0 else Z[n - 1]
+        ups = sorted(act[n].items(), key=lambda t: -t[1])[: 9 + 4 * n]
+        for (a, _), (b, wb) in ((p, u) for p in prev for u in ups if rng.random() < 0.55):          # connections fanning up
+            x1, y1 = mid(*a, below); x2, y2 = mid(*b, z)
+            o.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{INK}" stroke-width="0.8" opacity="{0.07 + 0.12 * wb:.2f}"/>')
+        o.append(poly(cell(0, 0, z)[:1] + [iso(8, 0, z), iso(8, 8, z), iso(0, 8, z)], fill="#FFFFFF", fill_opacity="0.5", stroke=INK, stroke_width="1", stroke_opacity="0.45"))
+        for (i, j), w in act[n].items(): o.append(poly(cell(i, j, z), fill=INK, fill_opacity=f"{0.05 + 0.3 * w:.2f}"))
+        for k in range(1, 8):
+            for a, b in ((iso(k, 0, z), iso(k, 8, z)), (iso(0, k, z), iso(8, k, z))):
+                o.append(f'<line x1="{a[0]:.1f}" y1="{a[1]:.1f}" x2="{b[0]:.1f}" y2="{b[1]:.1f}" stroke="{INK}" stroke-width="0.7" stroke-dasharray="3 3" opacity="0.22"/>')
+        for (i, j), w in sorted(act[n].items(), key=lambda t: -t[1])[: 9 + 4 * n]:
+            x, y = mid(i, j, z); o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{1.6 + 1.6 * w:.1f}" fill="{INK}" opacity="{0.35 + 0.4 * w:.2f}"/>')
+        rx, ry = iso(8, 0, z); o.append(f'<line x1="{rx + 8:.1f}" y1="{ry:.1f}" x2="{rx + 28:.1f}" y2="{ry:.1f}" stroke="{INK}" opacity="0.35"/>')
+        o.append(text(rx + 34, ry + 4, names[n], 11, fam=MONO, op=0.5, ls=2.5))
+        prev = [(c, w) for c, w in ups[:6]]
+    # the move it chose: one green line straight up through every layer
+    x0, y0 = mid(*K, 0); top = y0 - 72
+    o.append(f'<line x1="{x0:.1f}" y1="{y0 - 74:.1f}" x2="{x0:.1f}" y2="{y0 - top:.1f}" stroke="{GREEN}" stroke-width="2.2"/>')
+    for z in Z: x, y = mid(*K, z); o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{GREEN}" stroke="#FFFFFF" stroke-width="1.5"/>')
+    o.append(f'<rect x="{x0 - 5:.1f}" y="{y0 - top - 5:.1f}" width="10" height="10" fill="{GREEN}"/>')
+    o.append(f'<line x1="{x0 - 12:.1f}" y1="{y0 - top:.1f}" x2="{x0 - 36:.1f}" y2="{y0 - top:.1f}" stroke="{GREEN}" opacity="0.8"/>')
+    o.append(text(x0 - 44, y0 - top + 4, "BEST MOVE", 11, fam=MONO, fill=GREEN, ls=2.5, weight=700, anchor="end"))
+    bx, by = iso(8, 0, 0); o.append(f'<line x1="{bx + 8:.1f}" y1="{by:.1f}" x2="{bx + 28:.1f}" y2="{by:.1f}" stroke="{INK}" opacity="0.35"/>')
+    o.append(text(bx + 34, by + 4, "POSITION", 11, fam=MONO, op=0.5, ls=2.5))
+    # words
+    o.append(f'<rect x="112" y="222" width="12" height="12" fill="{GREEN}"/>')
+    o.append(text(136, 233, "SELF-TAUGHT CHESS ENGINE", 14, fam=MONO, op=0.6, ls=5))
+    o.append(text(106, 326, NAME_WORD, 84, 800, ls=-3))
+    o.append(text(112, 376, "GPU-NATIVE · ZERO STOCKFISH LABELS", 17, fam=MONO, op=0.85, ls=2))
+    o.append(text(112, 406, "2560 ELO ON STOCKFISH'S SCALE · ONE RTX 5060 TI", 12, fam=MONO, op=0.45, ls=2))
+    body = "\n".join(o)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="{SANS}" role="img" aria-label="kingsgrove: a chessboard with the layers of a neural net stacked above it; attention spreads out from the king, and one green line runs up through every layer to the best move.">'
+            f'<title>kingsgrove</title><rect width="{W}" height="{H}" fill="{PAPER}"/>{body}</svg>')
+
+
+NAME_WORD = "kingsgrove"
 
 ART = {"banner": banner, "how": how, "results": results}
 

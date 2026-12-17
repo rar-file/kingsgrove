@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="kingsgrove: a row of search trees standing on the first rank of a chessboard; the one on g1 is green, searches deeper and wears the king's cross. Thousands of trees, one move." width="100%">
+  <img src="docs/banner.svg" alt="kingsgrove: a chessboard with the layers of a neural net stacked above it; attention spreads out from the king, and one green line runs up through every layer to the best move." width="100%">
 </p>
 
 <p align="center">
