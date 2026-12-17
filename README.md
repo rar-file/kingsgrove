@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="kingsgrove: a grid of search trees on a chessboard, one of them green and crowned. Thousands of trees, one move." width="100%">
+  <img src="docs/banner.svg" alt="kingsgrove: a row of search trees standing on the first rank of a chessboard; the one on g1 is green, searches deeper and wears the king's cross. Thousands of trees, one move." width="100%">
 </p>
 
 <p align="center">
@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#results-so-far">Results</a> ·
-  <a href="#running-it">Running it</a>
+  <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp;
+  <a href="#results-so-far"><b>Results</b></a> &nbsp;·&nbsp;
+  <a href="#running-it"><b>Running it</b></a>
 </p>
 
 # Kingsgrove
@@ -41,6 +41,10 @@ Built and tested on an RTX 5060 Ti 16 GB with a Ryzen 7 5800X, on Windows 11, wi
 `sunder/v2/` holds the V2 experiments, each kept only if it wins a real match or is a speed-up with identical answers.
 
 ## Results so far
+
+<p align="center">
+  <img src="docs/results.svg" alt="Rating on Stockfish's UCI_Elo scale: V1 2117 (95% range 2051 to 2186); V2 2560 (95% range 2495 to 2629)." width="100%">
+</p>
 
 Ratings are on Stockfish's own `UCI_Elo` scale, from real-time games at 0.25 s a move with 30 known openings played with both colours. They are not official ratings.
 

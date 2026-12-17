@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 370" width="1200" height="370" font-family="Archivo, Helvetica, Arial, sans-serif" role="img" aria-label="Rating on Stockfish's UCI_Elo scale: V1 2117 (95% range 2051 to 2186); V2 2560 (95% range 2495 to 2629). Real-time games at 0.25 seconds a move, 30 openings with both colours. Not official ratings.">
+<title>Rating on Stockfish's UCI_Elo scale: V1 2117 (95% range 2051 to 2186); V2 2560 (95% range 2495 to 2629). Real-time games at 0.25 seconds a move, 30 openings with both colours. Not official ratings.</title>
+<defs><pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M60 0 H0 V60" fill="none" stroke="#0A0A0A" stroke-width="1" opacity="0.05"/></pattern><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0A0A0A"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2E6B30"/></marker></defs>
+<rect width="1200" height="370" fill="#F3F2EC"/><rect width="1200" height="370" fill="url(#grid)"/>
+<rect x="56" y="52" width="12" height="12" fill="#2E6B30"/>
+<text x="82" y="64" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.6" letter-spacing="6">RESULTS SO FAR</text>
+<text x="54" y="112" font-size="34" font-weight="900" fill="#0A0A0A" letter-spacing="-0.5">Rating, V1 to V2 <tspan fill="#0A0A0A" opacity="0.45" font-weight="700">on Stockfish’s UCI_Elo scale</tspan></text>
+<path d="M420 150 V284" stroke="#0A0A0A" stroke-width="1" opacity="0.25"/>
+<text x="420.0" y="310" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5" text-anchor="middle">2000</text>
+<path d="M520 150 V284" stroke="#0A0A0A" stroke-width="1" opacity="0.1"/>
+<text x="520.0" y="310" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5" text-anchor="middle">2100</text>
+<path d="M620 150 V284" stroke="#0A0A0A" stroke-width="1" opacity="0.1"/>
+<text x="620.0" y="310" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5" text-anchor="middle">2200</text>
+<path d="M720 150 V284" stroke="#0A0A0A" stroke-width="1" opacity="0.1"/>
+<text x="720.0" y="310" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5" text-anchor="middle">2300</text>
+<path d="M820 150 V284" stroke="#0A0A0A" stroke-width="1" opacity="0.1"/>
+<text x="820.0" y="310" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5" text-anchor="middle">2400</text>
+<path d="M920 150 V284" stroke="#0A0A0A" stroke-width="1" opacity="0.1"/>
+<text x="920.0" y="310" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5" text-anchor="middle">2500</text>
+<path d="M1020 150 V284" stroke="#0A0A0A" stroke-width="1" opacity="0.1"/>
+<text x="1020.0" y="310" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5" text-anchor="middle">2600</text>
+<path d="M1120 150 V284" stroke="#0A0A0A" stroke-width="1" opacity="0.1"/>
+<text x="1120.0" y="310" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5" text-anchor="middle">2700</text>
+<text x="56" y="186" font-size="26" font-weight="900" fill="#0A0A0A">V1</text>
+<text x="104" y="185" font-size="16" fill="#0A0A0A" opacity="0.7">128x4 net, 8 h self-play</text>
+<path d="M471 178 H606" stroke="#0A0A0A" stroke-width="10" opacity="0.3"/>
+<path d="M471 169 V187" stroke="#0A0A0A" stroke-width="2.5"/>
+<path d="M606 169 V187" stroke="#0A0A0A" stroke-width="2.5"/>
+<text x="459.0" y="184" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5" text-anchor="end">2051</text>
+<text x="618.0" y="184" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5">2186</text>
+<circle cx="537" cy="178" r="9" fill="#0A0A0A" stroke="#F3F2EC" stroke-width="3"/>
+<text x="537.0" y="160" font-size="22" font-weight="900" fill="#0A0A0A" text-anchor="middle">2117</text>
+<text x="56" y="256" font-size="26" font-weight="900" fill="#2E6B30">V2</text>
+<text x="104" y="255" font-size="16" fill="#0A0A0A" opacity="0.7">384x8 net, FP8</text>
+<path d="M915 248 H1049" stroke="#2E6B30" stroke-width="10" opacity="0.3"/>
+<path d="M915 239 V257" stroke="#2E6B30" stroke-width="2.5"/>
+<path d="M1049 239 V257" stroke="#2E6B30" stroke-width="2.5"/>
+<text x="903.0" y="254" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5" text-anchor="end">2495</text>
+<text x="1061.0" y="254" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5">2629</text>
+<circle cx="980" cy="248" r="9" fill="#2E6B30" stroke="#F3F2EC" stroke-width="3"/>
+<text x="980.0" y="230" font-size="22" font-weight="900" fill="#0A0A0A" text-anchor="middle">2560</text>
+<text x="56" y="344" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.5" letter-spacing="1">DOT: RATING · BAR: 95% RANGE · 0.25 S A MOVE · 30 OPENINGS, BOTH COLOURS · NOT OFFICIAL RATINGS</text>
+<rect x="0.75" y="0.75" width="1198.5" height="368.5" fill="none" stroke="#0A0A0A" stroke-width="1.5" opacity="0.14"/>
+</svg>
