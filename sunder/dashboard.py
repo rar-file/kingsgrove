@@ -100,7 +100,7 @@ class State:
 
 
 PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>SUNDER training</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Kingsgrove training</title>
 <meta name="theme-color" content="#101010"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 :root{color-scheme:dark;--page:#101010;--card:#191919;--ink:#efefef;--soft:#9c9c9c;--line:#303030;--a:#3987e5;--b:#199e70;--c:#c98500;--good:#0aac23;--warn:#fab219;--bad:#dc3c3d}
@@ -119,7 +119,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:11.5px/1.5 ui-monospace,Men
 details{margin-top:8px}summary{font-size:13px;color:var(--soft);padding:6px 0;cursor:pointer}table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:5px 2px;border-top:1px solid var(--line);font-weight:400}th{color:var(--soft)}td:first-child,th:first-child{text-align:left}
 @media(min-width:720px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.half{grid-column:span 2}}@media(max-width:719px){.half{grid-column:1/-1}}
 </style></head><body>
-<header><h1>SUNDER</h1><div class="pill"><span id="state">Loading</span><span class="dot" id="dot"></span></div></header>
+<header><h1>Kingsgrove</h1><div class="pill"><span id="state">Loading</span><span class="dot" id="dot"></span></div></header>
 <div class="grid">
 <section class="card wide hero"><div class="k">Elo gained since Generation 0</div><div class="v" id="elo">–</div><div class="s" id="elo1"></div><div class="s" id="elo2"></div></section>
 <section class="card"><div class="k">Generation</div><div class="v" id="gen">–</div><div class="s" id="genS"></div></section>

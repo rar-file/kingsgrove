@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="600" viewBox="0 0 1280 600" role="img" aria-label="How KINGSGROVE works: the CPU only queues work; every step of the search and the net runs on the GPU; self-play feeds training; Stockfish only measures.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b98a5"/></marker><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4fd1a5"/></marker></defs>
+<rect width="1280" height="600" rx="14" fill="#0b1016"/>
+<text x="40" y="50" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#e8edf2" text-anchor="start">How it works</text>
+<text x="40" y="78" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#8b98a5" text-anchor="start">One search round, then the loop that makes the net stronger.</text>
+<rect x="40" y="120" width="220" height="230" rx="10" fill="#111924" stroke="#2a3644"/>
+<text x="60" y="152" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#e8edf2" text-anchor="start">CPU</text>
+<text x="60" y="184" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#8b98a5" text-anchor="start">Queues one replay a round</text>
+<text x="60" y="204" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#8b98a5" text-anchor="start">and goes back to waiting.</text>
+<text x="60" y="224" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#8b98a5" text-anchor="start"></text>
+<text x="60" y="244" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#8b98a5" text-anchor="start">Never waits for the GPU</text>
+<text x="60" y="264" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#8b98a5" text-anchor="start">inside a round.</text>
+<text x="60" y="284" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#8b98a5" text-anchor="start"></text>
+<text x="60" y="304" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#8b98a5" text-anchor="start">Reads the answer once,</text>
+<text x="60" y="324" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#8b98a5" text-anchor="start">when time is up.</text>
+<polyline points="260,235 318,235" fill="none" stroke="#4fd1a5" stroke-width="1.6" marker-end="url(#g)"/>
+<rect x="320" y="110" width="920" height="250" rx="10" fill="#0f1720" stroke="#4fd1a5"/>
+<text x="344" y="142" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#e8edf2" text-anchor="start">GPU: one round, recorded as CUDA graphs</text>
+<text x="1216" y="142" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="end">thousands of trees side by side</text>
+<rect x="344" y="166" width="200" height="166" rx="10" fill="#111924" stroke="#2a3644"/>
+<text x="360" y="196" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#e8edf2" text-anchor="start">1  Choose</text>
+<text x="360" y="224" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">the most promising</text>
+<text x="360" y="245" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">new lines in every tree</text>
+<text x="360" y="310" font-family="'Cascadia Mono', 'SF Mono', Consolas, Menlo, monospace" font-size="13" font-weight="400" fill="#7aa7ff" text-anchor="start">k_make … k_link</text>
+<polyline points="544,249 564,249" fill="none" stroke="#8b98a5" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="566" y="166" width="200" height="166" rx="10" fill="#111924" stroke="#2a3644"/>
+<text x="582" y="196" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#e8edf2" text-anchor="start">2  Ask the net</text>
+<text x="582" y="224" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">a transformer over the</text>
+<text x="582" y="245" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">64 squares, FP8 inside</text>
+<text x="582" y="310" font-family="'Cascadia Mono', 'SF Mono', Consolas, Menlo, monospace" font-size="13" font-weight="400" fill="#7aa7ff" text-anchor="start">wdl, moves</text>
+<polyline points="766,249 786,249" fill="none" stroke="#8b98a5" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="788" y="166" width="200" height="166" rx="10" fill="#111924" stroke="#2a3644"/>
+<text x="804" y="196" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#e8edf2" text-anchor="start">3  Pass scores up</text>
+<text x="804" y="224" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">one depth at a time;</text>
+<text x="804" y="245" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">wins and losses proven exactly</text>
+<text x="804" y="310" font-family="'Cascadia Mono', 'SF Mono', Consolas, Menlo, monospace" font-size="13" font-weight="400" fill="#7aa7ff" text-anchor="start">k_back</text>
+<polyline points="988,249 1008,249" fill="none" stroke="#8b98a5" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="1010" y="166" width="200" height="166" rx="10" fill="#111924" stroke="#2a3644"/>
+<text x="1026" y="196" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#e8edf2" text-anchor="start">4  Price every line</text>
+<text x="1026" y="224" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">how much each untried</text>
+<text x="1026" y="245" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">move is worth a look</text>
+<text x="1026" y="310" font-family="'Cascadia Mono', 'SF Mono', Consolas, Menlo, monospace" font-size="13" font-weight="400" fill="#7aa7ff" text-anchor="start">k_price</text>
+<polyline points="1232,300 1232,346 444,346 444,334" fill="none" stroke="#8b98a5" stroke-width="1.6" marker-end="url(#a)" stroke-dasharray="4 4"/>
+<rect x="800" y="337" width="76" height="18" fill="#0f1720"/>
+<text x="838" y="350" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#8b98a5" text-anchor="middle">next round</text>
+<text x="40" y="414" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#e8edf2" text-anchor="start">Learning</text>
+<rect x="40" y="436" width="220" height="74" rx="10" fill="#111924" stroke="#2a3644"/>
+<text x="56" y="466" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#e8edf2" text-anchor="start">Self-play</text>
+<text x="56" y="492" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">thousands of games at once</text>
+<polyline points="260,473 288,473" fill="none" stroke="#8b98a5" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="290" y="436" width="220" height="74" rx="10" fill="#111924" stroke="#2a3644"/>
+<text x="306" y="466" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#e8edf2" text-anchor="start">Endgame tables</text>
+<text x="306" y="492" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">exact results at 5 men or fewer</text>
+<polyline points="510,473 538,473" fill="none" stroke="#8b98a5" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="540" y="436" width="220" height="74" rx="10" fill="#111924" stroke="#2a3644"/>
+<text x="556" y="466" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#e8edf2" text-anchor="start">Training</text>
+<text x="556" y="492" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">on its own games only</text>
+<polyline points="760,473 788,473" fill="none" stroke="#8b98a5" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="790" y="436" width="220" height="74" rx="10" fill="#111924" stroke="#2a3644"/>
+<text x="806" y="466" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#e8edf2" text-anchor="start">New net</text>
+<text x="806" y="492" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">back into self-play</text>
+<polyline points="950,510 950,538 150,538 150,512" fill="none" stroke="#8b98a5" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="1040" y="436" width="200" height="74" rx="10" fill="#16140f" stroke="#5a4a2a" stroke-dasharray="5 4"/>
+<text x="1056" y="466" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#e3c27a" text-anchor="start">Stockfish</text>
+<text x="1056" y="492" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#8b98a5" text-anchor="start">measures strength only</text>
+<polyline points="1040,473 972,473" fill="none" stroke="#8a7440" stroke-width="1.6" marker-end="url(#a)" stroke-dasharray="4 4"/>
+<text x="1006" y="462" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#b39a5f" text-anchor="middle">rates</text>
+</svg>

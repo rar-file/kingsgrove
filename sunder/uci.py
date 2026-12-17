@@ -88,7 +88,7 @@ def main():
     for line in sys.stdin:
         w = line.split()
         if not w: continue
-        if w[0] == "uci": say("id name SUNDER\nid author Charlie\nuciok")
+        if w[0] == "uci": say("id name Kingsgrove\nid author Charlie\nuciok")
         elif w[0] == "isready": ready(); say("readyok")
         elif w[0] == "ucinewgame": finish(); board = chess.Board()
         elif w[0] == "position":
