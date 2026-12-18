@@ -145,6 +145,84 @@ extern "C" __global__ void f_attn_tc(const u16* qkv, const float* bias, const u1
         out[((n * 64 + r1) * d + col) / 2] = f2e(o[c][3] * f1, o[c][2] * f1);
     }
 }
+// Smolgen's table and the attention in one kernel. The table ("which square looks at which", 64x64 per head) is made on the
+// tensor cores from each head's 32 numbers and the shared unfold matrix U, kept in shared memory, and never written to
+// main memory. One block per (position, 16 query squares), 8 warps; 24 heads (48 KB of shared memory).
+// The table in shared memory is swizzled so the attention's reads hit 32 different banks.
+#define SW(h, r, jw) ((h) * 512 + (r) * 32 + ((jw) ^ ((((r) & 7) << 2) ^ ((((h) >> 1) & 3) << 3))))
+extern "C" __global__ void f_sattn(const u16* qkv, const float* bias, const u16* cc, const u16* U, const float* upd, u16* out, int d, int heads) {
+    __shared__ __align__(16) u16 sb[24 * 1024];
+    int tid = threadIdx.x, w = tid / 32, lane = tid % 32, g = lane / 4, t = lane % 4;
+    i64 n = blockIdx.x / 4; int rt = blockIdx.x % 4;
+    // the table for these 16 query squares and every head: [square pairs x 32] times [32 x heads]
+    u32 b[3][2][2];
+    const u16* cn = cc + n * heads * 32;
+    #pragma unroll
+    for (int nt = 0; nt < 3; nt++)
+        #pragma unroll
+        for (int ks = 0; ks < 2; ks++) { const u16* row = cn + (nt * 8 + g) * 32 + ks * 16 + 2 * t; b[nt][ks][0] = *(const u32*)row; b[nt][ks][1] = *(const u32*)(row + 8); }
+    for (int mt = w; mt < 64; mt += 8) {
+        const u16* ua = U + ((i64)rt * 1024 + mt * 16 + g) * 32 + 2 * t; const u16* ub = ua + 8 * 32;
+        u32 a[2][4];
+        #pragma unroll
+        for (int ks = 0; ks < 2; ks++) { a[ks][0] = *(const u32*)(ua + 16 * ks); a[ks][1] = *(const u32*)(ub + 16 * ks); a[ks][2] = *(const u32*)(ua + 16 * ks + 8); a[ks][3] = *(const u32*)(ub + 16 * ks + 8); }
+        int r = mt / 4, j = (mt % 4) * 16 + g, j8 = j + 8;
+        #pragma unroll
+        for (int nt = 0; nt < 3; nt++) {
+            float c[4] = {0, 0, 0, 0};
+            mma(c, a[0][0], a[0][1], a[0][2], a[0][3], b[nt][0][0], b[nt][0][1]);
+            mma(c, a[1][0], a[1][1], a[1][2], a[1][3], b[nt][1][0], b[nt][1][1]);
+            int h0 = nt * 8 + 2 * t, h1 = h0 + 1;
+            sb[2 * SW(h0, r, j >> 1) + (j & 1)] = f2h(c[0]);   sb[2 * SW(h1, r, j >> 1) + (j & 1)] = f2h(c[1]);
+            sb[2 * SW(h0, r, j8 >> 1) + (j8 & 1)] = f2h(c[2]); sb[2 * SW(h1, r, j8 >> 1) + (j8 & 1)] = f2h(c[3]);
+        }
+    }
+    __syncthreads();
+    float up = *upd;
+    for (int h = w; h < heads; h += 8) {
+        const u16* base = qkv + n * 64 * 3 * d + h * 16; const float* bb = bias + h * 16;
+        int r0 = rt * 16 + g, r1 = r0 + 8;
+        u32 a0 = QP(r0, 2 * t), a1 = QP(r1, 2 * t), a2 = QP(r0, 2 * t + 8), a3 = QP(r1, 2 * t + 8);
+        float kb0 = bb[d + 2 * t], kb1 = bb[d + 2 * t + 1], kb2 = bb[d + 2 * t + 8], kb3 = bb[d + 2 * t + 9];
+        float s[8][4];
+        #pragma unroll
+        for (int k = 0; k < 8; k++) {
+            u32 x = *(const u32*)&sb[2 * SW(h, g, 4 * k + t)], y = *(const u32*)&sb[2 * SW(h, g + 8, 4 * k + t)];
+            s[k][0] = lo(x); s[k][1] = hi(x); s[k][2] = lo(y); s[k][3] = hi(y);
+            const u16* kr = base + (i64)(8 * k + g) * 3 * d + d + 2 * t;
+            u32 k0 = *(const u32*)kr, k1 = *(const u32*)(kr + 8);
+            mma(s[k], a0, a1, a2, a3, two(lo(k0) + kb0, hi(k0) + kb1), two(lo(k1) + kb2, hi(k1) + kb3));
+        }
+        float top0 = -1e30f, top1 = -1e30f;
+        #pragma unroll
+        for (int k = 0; k < 8; k++) { top0 = fmaxf(top0, fmaxf(s[k][0], s[k][1])); top1 = fmaxf(top1, fmaxf(s[k][2], s[k][3])); }
+        for (int o = 1; o < 4; o <<= 1) { top0 = fmaxf(top0, __shfl_xor_sync(0xffffffffu, top0, o)); top1 = fmaxf(top1, __shfl_xor_sync(0xffffffffu, top1, o)); }
+        float sum0 = 0, sum1 = 0;
+        #pragma unroll
+        for (int k = 0; k < 8; k++) {
+            s[k][0] = expf(s[k][0] - top0); s[k][1] = expf(s[k][1] - top0); s[k][2] = expf(s[k][2] - top1); s[k][3] = expf(s[k][3] - top1);
+            sum0 += s[k][0] + s[k][1]; sum1 += s[k][2] + s[k][3];
+        }
+        for (int o = 1; o < 4; o <<= 1) { sum0 += __shfl_xor_sync(0xffffffffu, sum0, o); sum1 += __shfl_xor_sync(0xffffffffu, sum1, o); }
+        float o[2][4] = {{0, 0, 0, 0}, {0, 0, 0, 0}};
+        #pragma unroll
+        for (int k = 0; k < 4; k++) {
+            u32 p0 = two(s[2 * k][0], s[2 * k][1]), p1 = two(s[2 * k][2], s[2 * k][3]), p2 = two(s[2 * k + 1][0], s[2 * k + 1][1]), p3 = two(s[2 * k + 1][2], s[2 * k + 1][3]);
+            #pragma unroll
+            for (int c = 0; c < 2; c++) {
+                const u16* v = base + 2 * d + 8 * c + g + (i64)(16 * k + 2 * t) * 3 * d; float vb = bb[2 * d + 8 * c + g]; i64 st = 3 * d;
+                mma(o[c], p0, p1, p2, p3, two(h2f(v[0]) + vb, h2f(v[st]) + vb), two(h2f(v[8 * st]) + vb, h2f(v[9 * st]) + vb));
+            }
+        }
+        float f0 = up / sum0, f1 = up / sum1;
+        #pragma unroll
+        for (int c = 0; c < 2; c++) {
+            int col = h * 16 + 8 * c + 2 * t;
+            out[((n * 64 + r0) * d + col) / 2] = f2e(o[c][1] * f0, o[c][0] * f0);
+            out[((n * 64 + r1) * d + col) / 2] = f2e(o[c][3] * f1, o[c][2] * f1);
+        }
+    }
+}
 """
 _k = {}
 
@@ -186,8 +264,8 @@ class FastNet:
     """Built from a trained SunderNet (in FP16) and some real positions (planes) to measure the scales on."""
 
     @torch.no_grad()
-    def __init__(self, net, x, fast=False, chunk=None, tc=True):
-        self.net, self.d, self.h, self.chunk, self.vol, self.tc = net, net.d, net.blocks[0].h, chunk, None, tc
+    def __init__(self, net, x, fast=False, chunk=None, tc=True, fuse=True):
+        self.net, self.d, self.h, self.chunk, self.vol, self.tc, self.fuse = net, net.d, net.blocks[0].h, chunk, None, tc, fuse
         assert self.d == self.h * 16 and self.d % 64 == 0
         peak, mean = self.measure(x)
         self.layers = []
@@ -229,9 +307,9 @@ class FastNet:
             launch("f_norm", (M + 7) // 8, 256, x, x if r is None else r, g1 if r is None else rb, g1, b1, qkv.upt, y8, d, M, int(r is not None))
             t = qkv(y8); s = b.smol
             c = s.n1(F.gelu(s.b(sq(y8)[:, :sq.cols].reshape(n, -1)))); c = s.n2(F.gelu(s.c(c))).view(-1, s.gen)
-            mask = self.net.unfold(c)
-            if self.tc: launch("f_attn_tc", n * h, 128, t, qkv.bias, mask, out.upt, y8, d, h)
-            else: launch("f_attn", n * h, 64, t, qkv.bias, mask, out.upt, y8, d, h)
+            if self.fuse and h == 24: launch("f_sattn", n * 4, 256, t, qkv.bias, c, self.net.unfold.weight, out.upt, y8, d, h)
+            elif self.tc: launch("f_attn_tc", n * h, 128, t, qkv.bias, self.net.unfold(c), out.upt, y8, d, h)
+            else: launch("f_attn", n * h, 64, t, qkv.bias, self.net.unfold(c), out.upt, y8, d, h)
             launch("f_norm", (M + 7) // 8, 256, x, out(y8), out.bias, g2, b2, up.upt, y8, d, M, 1)
             launch("f_gelu", (M * d + 255) // 256, 256, up(y8), up.bias, down.upt, z8, 2 * d, M * d)
             r, rb = down(z8), down.bias
