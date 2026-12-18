@@ -93,7 +93,7 @@ def main():
     publish()
     if not old:
         save(at("gen_0000.pt"), {"size": a.size, "net": smooth.state_dict(), "gen": 0})
-    sp = SelfPlay(FastNet(player, calib, chunk=512) if fp8 else torch.compile(player),       # recorded once, below, for the whole run Tables(os.path.join(HERE, "..", "syzygy")),
+    sp = SelfPlay(FastNet(player, calib, chunk=96) if fp8 else torch.compile(player),       # recorded once, below, for the whole run Tables(os.path.join(HERE, "..", "syzygy")),
                   slots=a.slots, deep=a.deep, fast=a.fast, seed=1000 + st["step"])
     if fp8:
         sp.record()

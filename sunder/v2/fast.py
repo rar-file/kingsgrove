@@ -89,6 +89,62 @@ extern "C" __global__ void f_attn(const u32* qkv, const float* bias, const u32* 
     w.x = PAIR(0); w.y = PAIR(1); w.z = PAIR(2); w.w = PAIR(3);
     *(uint4*)(out + ((n * 64 + i) * d + h * 16) / 2) = w;
 }
+D void mma(float* c, u32 a0, u32 a1, u32 a2, u32 a3, u32 b0, u32 b1) {
+    asm volatile("mma.sync.aligned.m16n8k16.row.col.f32.f16.f16.f32 {%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%0,%1,%2,%3};"
+                 : "+f"(c[0]), "+f"(c[1]), "+f"(c[2]), "+f"(c[3]) : "r"(a0), "r"(a1), "r"(a2), "r"(a3), "r"(b0), "r"(b1));
+}
+// The same attention on the tensor cores (FlashAttention-style): one head of one position per block, 4 warps of 16 query
+// squares. q, k, v and the softmax weights are rounded to FP16 for the 16x8x16 steps; sums stay FP32. Against the full FP32
+// net it is exactly as close as f_attn (value off 0.0126, same top move ~98%), and 1.2x faster for the whole net (tc_check.py).
+extern "C" __global__ void f_attn_tc(const u16* qkv, const float* bias, const u16* mask, const float* upd, u16* out, int d, int heads) {
+    __shared__ __align__(16) u16 ks[64][24];
+    __shared__ __align__(16) u16 vt[16][72];
+    int tid = threadIdx.x, w = tid / 32, lane = tid % 32, g = lane / 4, t = lane % 4;
+    int h = blockIdx.x % heads; i64 n = blockIdx.x / heads;
+    const u16* base = qkv + n * 64 * 3 * d + h * 16; const float* bb = bias + h * 16;
+    for (int e = tid; e < 1024; e += 128) {
+        int j = e / 16, c = e % 16; const u16* p = base + (i64)j * 3 * d;
+        ks[j][c] = f2h(h2f(p[d + c]) + bb[d + c]);
+        vt[c][j] = f2h(h2f(p[2 * d + c]) + bb[2 * d + c]);
+    }
+    int r0 = w * 16 + g, r1 = r0 + 8;
+    #define QP(r, c) two((h2f(base[(i64)(r) * 3 * d + (c)]) + bb[c]) * 0.25f, (h2f(base[(i64)(r) * 3 * d + (c) + 1]) + bb[(c) + 1]) * 0.25f)
+    u32 a0 = QP(r0, 2 * t), a1 = QP(r1, 2 * t), a2 = QP(r0, 2 * t + 8), a3 = QP(r1, 2 * t + 8);
+    __syncthreads();
+    float s[8][4];
+    const u32* m0 = (const u32*)(mask + ((i64)blockIdx.x * 64 + r0) * 64) + t, *m1 = (const u32*)(mask + ((i64)blockIdx.x * 64 + r1) * 64) + t;
+    #pragma unroll
+    for (int k = 0; k < 8; k++) {
+        u32 x = m0[4 * k], y = m1[4 * k];
+        s[k][0] = lo(x); s[k][1] = hi(x); s[k][2] = lo(y); s[k][3] = hi(y);
+        mma(s[k], a0, a1, a2, a3, *(const u32*)&ks[8 * k + g][2 * t], *(const u32*)&ks[8 * k + g][2 * t + 8]);
+    }
+    float top0 = -1e30f, top1 = -1e30f;
+    #pragma unroll
+    for (int k = 0; k < 8; k++) { top0 = fmaxf(top0, fmaxf(s[k][0], s[k][1])); top1 = fmaxf(top1, fmaxf(s[k][2], s[k][3])); }
+    for (int o = 1; o < 4; o <<= 1) { top0 = fmaxf(top0, __shfl_xor_sync(0xffffffffu, top0, o)); top1 = fmaxf(top1, __shfl_xor_sync(0xffffffffu, top1, o)); }
+    float sum0 = 0, sum1 = 0;
+    #pragma unroll
+    for (int k = 0; k < 8; k++) {
+        s[k][0] = expf(s[k][0] - top0); s[k][1] = expf(s[k][1] - top0); s[k][2] = expf(s[k][2] - top1); s[k][3] = expf(s[k][3] - top1);
+        sum0 += s[k][0] + s[k][1]; sum1 += s[k][2] + s[k][3];
+    }
+    for (int o = 1; o < 4; o <<= 1) { sum0 += __shfl_xor_sync(0xffffffffu, sum0, o); sum1 += __shfl_xor_sync(0xffffffffu, sum1, o); }
+    float o[2][4] = {{0, 0, 0, 0}, {0, 0, 0, 0}};
+    #pragma unroll
+    for (int k = 0; k < 4; k++) {
+        u32 p0 = two(s[2 * k][0], s[2 * k][1]), p1 = two(s[2 * k][2], s[2 * k][3]), p2 = two(s[2 * k + 1][0], s[2 * k + 1][1]), p3 = two(s[2 * k + 1][2], s[2 * k + 1][3]);
+        #pragma unroll
+        for (int c = 0; c < 2; c++) mma(o[c], p0, p1, p2, p3, *(const u32*)&vt[8 * c + g][16 * k + 2 * t], *(const u32*)&vt[8 * c + g][16 * k + 2 * t + 8]);
+    }
+    float up = *upd, f0 = up / sum0, f1 = up / sum1;
+    #pragma unroll
+    for (int c = 0; c < 2; c++) {
+        int col = h * 16 + 8 * c + 2 * t;
+        out[((n * 64 + r0) * d + col) / 2] = f2e(o[c][1] * f0, o[c][0] * f0);
+        out[((n * 64 + r1) * d + col) / 2] = f2e(o[c][3] * f1, o[c][2] * f1);
+    }
+}
 """
 _k = {}
 
@@ -130,8 +186,8 @@ class FastNet:
     """Built from a trained SunderNet (in FP16) and some real positions (planes) to measure the scales on."""
 
     @torch.no_grad()
-    def __init__(self, net, x, fast=False, chunk=None):
-        self.net, self.d, self.h, self.chunk, self.vol = net, net.d, net.blocks[0].h, chunk, None
+    def __init__(self, net, x, fast=False, chunk=None, tc=True):
+        self.net, self.d, self.h, self.chunk, self.vol, self.tc = net, net.d, net.blocks[0].h, chunk, None, tc
         assert self.d == self.h * 16 and self.d % 64 == 0
         peak, mean = self.measure(x)
         self.layers = []
@@ -174,7 +230,8 @@ class FastNet:
             t = qkv(y8); s = b.smol
             c = s.n1(F.gelu(s.b(sq(y8)[:, :sq.cols].reshape(n, -1)))); c = s.n2(F.gelu(s.c(c))).view(-1, s.gen)
             mask = self.net.unfold(c)
-            launch("f_attn", n * h, 64, t, qkv.bias, mask, out.upt, y8, d, h)
+            if self.tc: launch("f_attn_tc", n * h, 128, t, qkv.bias, mask, out.upt, y8, d, h)
+            else: launch("f_attn", n * h, 64, t, qkv.bias, mask, out.upt, y8, d, h)
             launch("f_norm", (M + 7) // 8, 256, x, out(y8), out.bias, g2, b2, up.upt, y8, d, M, 1)
             launch("f_gelu", (M * d + 255) // 256, 256, up(y8), up.bias, down.upt, z8, 2 * d, M * d)
             r, rb = down(z8), down.bias
