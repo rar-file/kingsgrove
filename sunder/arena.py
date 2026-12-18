@@ -62,8 +62,9 @@ def opening(rng):
         if not b.is_game_over() and sum(WORTH[p.piece_type] * (1 if p.color else -1) for p in b.piece_map().values()) == 0: return b
 
 
-def match(a, b, games=200, seed=0, longest=400):
-    """Returns wins, draws, losses for a. Openings are played in pairs, colours swapped."""
+def match(a, b, games=200, seed=0, longest=400, per=None):
+    """Returns wins, draws, losses for a. Openings are played in pairs, colours swapped.
+    per: a list to fill with a's score in every game (1, 0.5, 0), in game order, so pairs can be read off it."""
     rng, boards, live = random.Random(seed), [], []
     for g in range(games):
         if g % 2 == 0: start = opening(rng)
@@ -82,9 +83,46 @@ def match(a, b, games=200, seed=0, longest=400):
                 x = boards[g]
                 if x.is_game_over() or ref.drawn_by_rule(x) or x.ply() >= longest:
                     res = x.result() if x.is_game_over() else "1/2-1/2"
-                    tally[1 if res == "1/2-1/2" else 0 if (res == "1-0") == (g % 2 == 0) else 2] += 1; done.append(g)
+                    k = 1 if res == "1/2-1/2" else 0 if (res == "1-0") == (g % 2 == 0) else 2; tally[k] += 1; done.append(g)
+                    if per is not None: per.append((g, (1.0, 0.5, 0.0)[k]))
             live = [g for g in live if g not in set(done)]
+    if per is not None: per.sort(); per[:] = [x for _, x in per]
     return tally
+
+
+def score(e): return 1 / (1 + 10 ** (-e / 400))
+
+
+def pairs(per):
+    """Each opening's two games added up (0, 0.5, ... 2): luck from the opening cancels out between them."""
+    return [per[i] + per[i + 1] for i in range(0, len(per) - 1, 2)]
+
+
+def elo_pairs(per):
+    """(difference, plus or minus) like elo(), but from opening pairs: the same games, usually a tighter range."""
+    p = [x / 2 for x in pairs(per)]; n = len(p); m = sum(p) / n; m = min(max(m, 0.25 / n), 1 - 0.25 / n)
+    sd = math.sqrt(max(sum((x - m) ** 2 for x in p) / n, 0.0625 / n) / n)
+    f = lambda x: 400 * math.log10(x / (1 - x)); lo, hi = max(m - 1.96 * sd, 0.25 / n), min(m + 1.96 * sd, 1 - 0.25 / n)
+    return f(m), (f(hi) - f(lo)) / 2
+
+
+def llr(per, elo0, elo1):
+    """Log-likelihood ratio for 'a is elo1 better' against 'a is elo0 better', from opening pairs (the test fishtest uses)."""
+    p = [x / 2 for x in pairs(per)]; n = len(p)
+    if n < 2: return 0.0
+    m = sum(p) / n; var = max(sum((x - m) ** 2 for x in p) / n, 1e-6); s0, s1 = score(elo0), score(elo1)
+    return n * (s1 - s0) * (2 * m - s0 - s1) / (2 * var)
+
+
+def sprt(a, b, elo0=0.0, elo1=10.0, chunk=200, most=20000, seed=0, alpha=0.05, beta=0.05, talk=print):
+    """Play in chunks until the evidence is clear either way: True if a is better by about elo1, False if not, None if out of games."""
+    lo, hi, per = math.log(beta / (1 - alpha)), math.log((1 - beta) / alpha), []
+    while len(per) < most:
+        got = []; match(a, b, chunk, seed=seed + len(per), per=got); per += got
+        r = llr(per, elo0, elo1); e, pm = elo_pairs(per)
+        if talk: talk(f"    {len(per):6} games, Elo {e:+.1f} +/- {pm:.1f}, LLR {r:+.2f} (stop at {lo:.2f} or {hi:.2f})")
+        if r >= hi or r <= lo: return r >= hi, per
+    return None, per
 
 
 def elo(tally):

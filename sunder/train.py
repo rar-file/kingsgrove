@@ -87,13 +87,13 @@ def main():
     def publish():
         for p, q in zip(player.parameters(), smooth.parameters()):
             p.copy_(q)
-        if fp8 and sp is not None:                                       # FP8 weights are a copy, so rebuild them and record again
-            sp.record(FastNet(player, calib, chunk=512))
+        if fp8 and sp is not None:                                       # the FP8 copies are rewritten in place: the one recording stays valid
+            sp.s.net.refresh(calib)
 
     publish()
     if not old:
         save(at("gen_0000.pt"), {"size": a.size, "net": smooth.state_dict(), "gen": 0})
-    sp = SelfPlay(FastNet(player, calib, chunk=512) if fp8 else torch.compile(player), Tables(os.path.join(HERE, "..", "syzygy")),
+    sp = SelfPlay(FastNet(player, calib, chunk=512) if fp8 else torch.compile(player),       # recorded once, below, for the whole run Tables(os.path.join(HERE, "..", "syzygy")),
                   slots=a.slots, deep=a.deep, fast=a.fast, seed=1000 + st["step"])
     if fp8:
         sp.record()

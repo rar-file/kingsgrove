@@ -23,8 +23,8 @@ D u32 two(float l, float h) { return (u32)f2h(l) | ((u32)f2h(h) << 16); }
 D float wsum(float a) { for (int k = 16; k; k >>= 1) a += __shfl_xor_sync(0xffffffffu, a, k); return a; }
 
 // x += r + bias (if there is an r), then layer norm, then FP8. One warp per square.
-extern "C" __global__ void f_norm(u32* x, const u32* r, const float* bias, const float* g, const float* b, double upd, u16* out, int d, int rows, int add) {
-    float up = (float)upd;
+extern "C" __global__ void f_norm(u32* x, const u32* r, const float* bias, const float* g, const float* b, const float* upd, u16* out, int d, int rows, int add) {
+    float up = *upd;
     i64 row = (i64)blockIdx.x * (blockDim.x / 32) + threadIdx.x / 32; int lane = threadIdx.x % 32, n = d / 64;
     if (row >= rows) return;
     float v[32], s = 0, q = 0; i64 at = row * (d / 2) + lane;
@@ -40,8 +40,8 @@ extern "C" __global__ void f_norm(u32* x, const u32* r, const float* bias, const
 }
 
 // bias, GELU, FP8
-extern "C" __global__ void f_gelu(const u32* u, const float* bias, double upd, u16* out, int d, int pairs) {
-    float up = (float)upd;
+extern "C" __global__ void f_gelu(const u32* u, const float* bias, const float* upd, u16* out, int d, int pairs) {
+    float up = *upd;
     i64 i = (i64)blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= pairs) return;
     int c = (int)(i % (d / 2)) * 2; u32 a = u[i]; float l = lo(a) + bias[c], h = hi(a) + bias[c + 1];
@@ -58,8 +58,8 @@ D void mix(float* o, float& top, float& sum, float s, const float4* v) {
     float p = expf(s - top); sum += p;
     for (int k = 0; k < 4; k++) { float4 a = v[k]; o[4 * k] = fmaf(p, a.x, o[4 * k]); o[4 * k + 1] = fmaf(p, a.y, o[4 * k + 1]); o[4 * k + 2] = fmaf(p, a.z, o[4 * k + 2]); o[4 * k + 3] = fmaf(p, a.w, o[4 * k + 3]); }
 }
-extern "C" __global__ void f_attn(const u32* qkv, const float* bias, const u32* mask, double upd, u16* out, int d, int heads) {
-    float up = (float)upd;
+extern "C" __global__ void f_attn(const u32* qkv, const float* bias, const u32* mask, const float* upd, u16* out, int d, int heads) {
+    float up = *upd;
     __shared__ float4 key[64][4], val[64][4];
     int i = threadIdx.x, h = blockIdx.x % heads; i64 n = blockIdx.x / heads;
     const u32* row = qkv + ((n * 64 + i) * 3 * d + h * 16) / 2; const float* bb = bias + h * 16;
@@ -101,15 +101,27 @@ def launch(name, groups, size, *args):
 
 
 class Mat:
-    """One weight matrix in FP8, with a fixed input scale."""
+    """One weight matrix in FP8, with a fixed input scale. Everything lives on the card, so load() can change it in place
+    and a CUDA graph that uses it stays valid."""
 
     def __init__(self, lin, peak, fast=False, room=1.2, mean=None):
+        self.fast, self.room, self.w = fast, room, None
+        self.load(lin, peak, mean)
+
+    @torch.no_grad()
+    def load(self, lin, peak, mean=None):
         w = lin.weight.detach().float(); self.cols = len(w); w = F.pad(w, (0, 0, 0, -len(w) % 16)); sw = w.abs().max() / 448
-        self.w, self.sw, self.fast = (w / sw).to(E4).t(), sw, fast
-        self.up = float(448 / (peak * room)); self.sx = torch.tensor(1 / self.up, device=w.device, dtype=torch.float32)
-        self.bias = None if lin.bias is None else lin.bias.detach().float().contiguous()
+        w8 = (w / sw).to(E4).t(); up = float(448 / (peak * self.room))
+        bias = None if lin.bias is None else lin.bias.detach().float().contiguous()
         if mean is not None:                                             # rounding the weights shifts each output a little on average: take that back out
-            self.bias = (self.bias + (w - self.w.t().contiguous().float() * sw)[:self.cols] @ mean.float()).contiguous()
+            bias = (bias + (w - w8.t().contiguous().float() * sw)[:self.cols] @ mean.float()).contiguous()
+        if self.w is None:
+            self.w, self.sw, self.bias = w8, sw.clone(), bias
+            self.upt = torch.tensor([up], device=w.device, dtype=torch.float32); self.sx = torch.tensor(1 / up, device=w.device, dtype=torch.float32)
+        else:
+            self.w.copy_(w8); self.sw.copy_(sw); self.upt.fill_(up); self.sx.fill_(1 / up)
+            if bias is not None: self.bias.copy_(bias)
+        self.up = up
 
     def __call__(self, x): return torch._scaled_mm(x, self.w, self.sx, self.sw, out_dtype=torch.float16, use_fast_accum=self.fast)
 
@@ -121,14 +133,7 @@ class FastNet:
     def __init__(self, net, x, fast=False, chunk=None):
         self.net, self.d, self.h, self.chunk, self.vol = net, net.d, net.blocks[0].h, chunk, None
         assert self.d == self.h * 16 and self.d % 64 == 0
-        peak, mean, hooks = {}, {}, []
-        for i, b in enumerate(net.blocks):
-            for n, m in (("qkv", b.qkv), ("out", b.out), ("a", b.a), ("b", b.b)):
-                def look(m, a, k=(i, n)):
-                    peak[k] = max(peak.get(k, 0.0), float(a[0].abs().max())); mean[k] = mean.get(k, 0) + a[0].float().mean((0, 1)) * len(a[0]) / len(x)
-                hooks.append(m.register_forward_pre_hook(look))
-        for part in x.split(512): net(part)
-        for h in hooks: h.remove()
+        peak, mean = self.measure(x)
         self.layers = []
         for i, b in enumerate(net.blocks):
             f = lambda t: t.detach().float().contiguous()
@@ -136,19 +141,42 @@ class FastNet:
             self.layers.append((b, Mat(b.qkv, peak[i, "qkv"], fast, mean=mean[i, "qkv"]), Mat(b.out, peak[i, "out"], fast, mean=mean[i, "out"]), Mat(b.a, peak[i, "a"], fast, mean=mean[i, "a"]), Mat(b.b, peak[i, "b"], fast, mean=mean[i, "b"]), sq,
                                 f(b.n1.weight), f(b.n1.bias), f(b.n2.weight), f(b.n2.bias)))
 
+    @torch.no_grad()
+    def measure(self, x):
+        """The largest and the average input of every FP8 matrix, on real positions."""
+        peak, mean, hooks = {}, {}, []
+        for i, b in enumerate(self.net.blocks):
+            for n, m in (("qkv", b.qkv), ("out", b.out), ("a", b.a), ("b", b.b)):
+                def look(m, a, k=(i, n)):
+                    peak[k] = max(peak.get(k, 0.0), float(a[0].abs().max())); mean[k] = mean.get(k, 0) + a[0].float().mean((0, 1)) * len(a[0]) / len(x)
+                hooks.append(m.register_forward_pre_hook(look))
+        for part in x.split(512): self.net(part)
+        for h in hooks: h.remove()
+        return peak, mean
+
+    @torch.no_grad()
+    def refresh(self, x):
+        """The net's weights have changed in place: measure again and rewrite every FP8 copy in place.
+        Exactly what a new FastNet would hold, but in the same memory, so recorded CUDA graphs keep working."""
+        peak, mean = self.measure(x)
+        for i, (b, qkv, out, up, down, sq, g1, b1, g2, b2) in enumerate(self.layers):
+            for m, lin, k, avg in ((qkv, b.qkv, "qkv", True), (out, b.out, "out", True), (up, b.a, "a", True), (down, b.b, "b", True), (sq, b.smol.a, "qkv", False)):
+                m.load(lin, peak[i, k], mean[i, k] if avg else None)
+            for t, src in ((g1, b.n1.weight), (b1, b.n1.bias), (g2, b.n2.weight), (b2, b.n2.bias)): t.copy_(src.float())
+
     def blocks(self, x, first=0, last=None):
         """x: [squares, d] FP16, changed in place. Returns a new tensor, after layers first..last-1."""
         M, d, h, n = len(x), self.d, self.h, len(x) // 64
         y8, z8 = torch.empty((M, d), dtype=E4, device="cuda"), torch.empty((M, 2 * d), dtype=E4, device="cuda")
         r, rb = None, None
         for b, qkv, out, up, down, sq, g1, b1, g2, b2 in self.layers[first:last]:
-            launch("f_norm", (M + 7) // 8, 256, x, x if r is None else r, g1 if r is None else rb, g1, b1, qkv.up, y8, d, M, int(r is not None))
+            launch("f_norm", (M + 7) // 8, 256, x, x if r is None else r, g1 if r is None else rb, g1, b1, qkv.upt, y8, d, M, int(r is not None))
             t = qkv(y8); s = b.smol
             c = s.n1(F.gelu(s.b(sq(y8)[:, :sq.cols].reshape(n, -1)))); c = s.n2(F.gelu(s.c(c))).view(-1, s.gen)
             mask = self.net.unfold(c)
-            launch("f_attn", n * h, 64, t, qkv.bias, mask, out.up, y8, d, h)
-            launch("f_norm", (M + 7) // 8, 256, x, out(y8), out.bias, g2, b2, up.up, y8, d, M, 1)
-            launch("f_gelu", (M * d + 255) // 256, 256, up(y8), up.bias, down.up, z8, 2 * d, M * d)
+            launch("f_attn", n * h, 64, t, qkv.bias, mask, out.upt, y8, d, h)
+            launch("f_norm", (M + 7) // 8, 256, x, out(y8), out.bias, g2, b2, up.upt, y8, d, M, 1)
+            launch("f_gelu", (M * d + 255) // 256, 256, up(y8), up.bias, down.upt, z8, 2 * d, M * d)
             r, rb = down(z8), down.bias
         return x + r + rb.half()
 

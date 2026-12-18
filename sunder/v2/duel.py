@@ -1,6 +1,8 @@
 """Net against net with a different search budget each.   python sunder/v2/duel.py A.pt nodesA B.pt nodesB games"""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE)]
+from gentle import calm
+calm()
 from arena import NetPlayer, elo, match
 from net import load
 if __name__ == "__main__":
