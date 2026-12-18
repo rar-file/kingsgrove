@@ -1,17 +1,20 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="kingsgrove: a chessboard with the layers of a neural net stacked above it as glass planes; on each layer the squares it attends to rise as blocks spreading out from the king, and one green line runs up through every layer to the best move." width="100%">
+  <img src="docs/banner.svg" alt="Kingsgrove drawn as a Windows 95 desktop: a Kingsgrove.exe window shows a chessboard mid-game with Kingsgrove's move, bishop c1 to g5, arrowed; its engine panel reads eval +0.42, 20,000 positions a second, 384x8 net in FP8, 2560 Elo on Stockfish's UCI_Elo scale. A Welcome window shows a progress bar, climbing to 3600, at 2560." width="100%">
 </p>
 
 <p align="center">
-  <img alt="rating 2560" src="https://img.shields.io/badge/rating-2560-2E6B30?style=flat-square">
-  <img alt="one RTX 5060 Ti" src="https://img.shields.io/badge/GPU-one_RTX_5060_Ti-2E6B30?style=flat-square">
-  <img alt="python 3.14" src="https://img.shields.io/badge/python-3.14-0A0A0A?style=flat-square">
-  <img alt="Stockfish labels: 0" src="https://img.shields.io/badge/stockfish_labels-0-0A0A0A?style=flat-square">
+  <img alt="rating 2560" src="https://img.shields.io/badge/rating-2560-000080?style=flat">
+  <img alt="one RTX 5060 Ti" src="https://img.shields.io/badge/GPU-one_RTX_5060_Ti-008080?style=flat">
+  <img alt="python 3.14" src="https://img.shields.io/badge/python-3.14-808080?style=flat">
+  <img alt="Stockfish labels: 0" src="https://img.shields.io/badge/stockfish_labels-0-000080?style=flat">
+  <img alt="human games: 0" src="https://img.shields.io/badge/human_games-0-000080?style=flat">
 </p>
 
 <p align="center">
   <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp;
   <a href="#results-so-far"><b>Results</b></a> &nbsp;·&nbsp;
+  <a href="#what-didnt-work"><b>Recycle Bin</b></a> &nbsp;·&nbsp;
+  <a href="#play-it"><b>Play it</b></a> &nbsp;·&nbsp;
   <a href="#running-it"><b>Running it</b></a>
 </p>
 
@@ -28,7 +31,7 @@ Built and tested on an RTX 5060 Ti 16 GB with a Ryzen 7 5800X, on Windows 11, wi
 ## How it works
 
 <p align="center">
-  <img src="docs/how.svg" alt="The CPU queues one replay a round; the GPU chooses lines, asks the net, passes scores up and prices every line; self-play, endgame tables and training make a new net; Stockfish only measures strength." width="100%">
+  <img src="docs/how.svg" alt="How it works, as Windows 95 windows. CPU: queues one replay a round, then reads the answer once. GPU, one round recorded as CUDA graphs, in thousands of trees: choose the best new lines, ask the net, back up scores, price untried moves, next round. Learning: self-play, endgame tables, training, new net, and round again. A Stockfish dialog: it only measures strength and never trains Kingsgrove." width="100%">
 </p>
 
 - **Rules on the GPU** (`sunder/kernels.py`): bitboard move generation and Zobrist hashing in CUDA C++. They match the published perft counts and python-chess move for move.
@@ -43,7 +46,7 @@ Built and tested on an RTX 5060 Ti 16 GB with a Ryzen 7 5800X, on Windows 11, wi
 ## Results so far
 
 <p align="center">
-  <img src="docs/results.svg" alt="Rating on Stockfish's UCI_Elo scale: V1 2117 (95% range 2051 to 2186); V2 2560 (95% range 2495 to 2629)." width="100%">
+  <img src="docs/results.svg" alt="A Results window: rating on Stockfish's UCI_Elo scale, V1 2117 (95% range 2051 to 2186) and V2 2560 (95% range 2495 to 2629), on one axis from 2000 to 2700. Not official ratings." width="100%">
 </p>
 
 Ratings are on Stockfish's own `UCI_Elo` scale, from real-time games at 0.25 s a move with 30 known openings played with both colours. They are not official ratings.
@@ -60,7 +63,23 @@ Ratings are on Stockfish's own `UCI_Elo` scale, from real-time games at 0.25 s a
 | Search steps recorded as CUDA graphs | identical answers | +9% positions a second | yes |
 | Early exit after layer 2 | equal time, 200 games | +21 ± 41 | no |
 | Blended minimax scores (N0 16 / 64), power mean, exact draw limits | equal positions, 400 games each | -12, +12, -29, -16 (± 27 to 29) | no |
-| CPU tactical checker (C++, 12 half-moves in 0.2 s) | overrules on 1,500 real positions | changes 0.7% of moves, no clear gain | not yet |
+| CPU tactical checker (C++, 12 half-moves in 0.2 s) | overrules on 1,500 real positions | changes 0.7% of moves; noticed only 15% of Kingsgrove's blunders | no |
+
+## What didn't work
+
+<p align="center">
+  <img src="docs/bin.svg" alt="The Recycle Bin: early exit after layer 2 +21 ± 41; blended minimax backup N0 16 −12 ± 29 and N0 64 +12 ± 27; power-mean backup −29 ± 28; exact draw limits −16 ± 29; CPU tactical checker noticed only 15% of the blunders; volatility-scaled heat 0.5 −12 ± 30 and 1.0 −46 ± 29; training in FP8, the loss went NaN." width="100%">
+</p>
+
+Ideas that didn't prove themselves go in the bin, with their numbers. Some may be restored after retests.
+
+## Play it
+
+```
+python sunder/play.py                    # then open http://localhost:8095
+```
+
+A Windows 95 desktop in the browser where `Kingsgrove.exe` is a board you play against: pick a colour and a thinking time, then drag or click your moves. The Engine window shows Kingsgrove's eval, win/draw/loss, positions a second and its main line; Moves.txt keeps the game. The page is one file, `sunder/web/play95.html`, with no outside requests. It needs the GPU and the 384x8 net (`--net`, by default `runs/v2_probe/384x8.pt`); trained weights are gitignored, so they aren't in this repository.
 
 ## Running it
 

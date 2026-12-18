@@ -1,81 +1,275 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" font-family="Archivo, Helvetica, Arial, sans-serif" role="img" aria-label="How Kingsgrove works. The CPU only queues one replay a round and reads the answer when time is up. On the GPU, one round, recorded as CUDA graphs, runs four steps in thousands of trees side by side: choose the best new lines, ask the net, back up scores, price untried moves. Learning: self-play and the Syzygy endgame tables feed training, which makes a new net for self-play. Stockfish only measures strength and never trains.">
-<title>How Kingsgrove works. The CPU only queues one replay a round and reads the answer when time is up. On the GPU, one round, recorded as CUDA graphs, runs four steps in thousands of trees side by side: choose the best new lines, ask the net, back up scores, price untried moves. Learning: self-play and the Syzygy endgame tables feed training, which makes a new net for self-play. Stockfish only measures strength and never trains.</title>
-<defs><pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M60 0 H0 V60" fill="none" stroke="#0A0A0A" stroke-width="1" opacity="0.05"/></pattern><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0A0A0A"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2E6B30"/></marker></defs>
-<rect width="1200" height="720" fill="#F3F2EC"/><rect width="1200" height="720" fill="url(#grid)"/>
-<rect x="56" y="52" width="12" height="12" fill="#2E6B30"/>
-<text x="82" y="64" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.6" letter-spacing="6">HOW IT WORKS</text>
-<text x="54" y="118" font-size="40" font-weight="900" fill="#0A0A0A" letter-spacing="-1">The CPU queues. <tspan fill="#2E6B30">The GPU does everything else.</tspan></text>
-<rect x="56" y="160" width="204" height="282" fill="#FBFAF6" stroke="#0A0A0A" stroke-width="2"/>
-<text x="76" y="194" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" font-weight="700" fill="#0A0A0A" opacity="0.6" letter-spacing="4">CPU</text>
-<text x="76" y="244" font-size="24" font-weight="900" fill="#0A0A0A">Queues</text>
-<text x="76" y="272" font-size="16" fill="#0A0A0A" opacity="0.7">one replay a round,</text>
-<text x="76" y="293" font-size="16" fill="#0A0A0A" opacity="0.7">then waits.</text>
-<text x="76" y="356" font-size="24" font-weight="900" fill="#0A0A0A">Reads</text>
-<text x="76" y="384" font-size="16" fill="#0A0A0A" opacity="0.7">the answer once,</text>
-<text x="76" y="405" font-size="16" fill="#0A0A0A" opacity="0.7">when time is up.</text>
-<polyline points="260,252 320,252" fill="none" stroke="#0A0A0A" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#a)"/>
-<polyline points="324,364 264,364" fill="none" stroke="#0A0A0A" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#a)"/>
-<rect x="324" y="160" width="820" height="282" fill="#E6ECDF" stroke="#2E6B30" stroke-width="3"/>
-<rect x="324" y="160" width="820" height="40" fill="#2E6B30"/>
-<text x="344" y="186" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" font-weight="700" fill="#F3F2EC" letter-spacing="2">GPU · ONE ROUND, RECORDED AS CUDA GRAPHS</text>
-<text x="1124" y="186" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" font-weight="700" fill="#F3F2EC" opacity="0.85" letter-spacing="2" text-anchor="end">× THOUSANDS OF TREES</text>
-<rect x="344.0" y="220" width="177.0" height="160" fill="#FBFAF6" stroke="#0A0A0A" stroke-width="2"/>
-<text x="362.0" y="250" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" font-weight="700" fill="#2E6B30" letter-spacing="1">01</text>
-<text x="362.0" y="280" font-size="21" font-weight="900" fill="#0A0A0A">Choose</text>
-<rect x="362.0" y="294" width="141.0" height="1.5" fill="#0A0A0A" opacity="0.15"/>
-<text x="362.0" y="320" font-size="16" fill="#0A0A0A" opacity="0.7">the best new lines</text>
-<text x="362.0" y="341" font-size="16" fill="#0A0A0A" opacity="0.7">in every tree</text>
-<polyline points="521,300 542,300" fill="none" stroke="#0A0A0A" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#a)"/>
-<rect x="545.0" y="220" width="177.0" height="160" fill="#FBFAF6" stroke="#0A0A0A" stroke-width="2"/>
-<text x="563.0" y="250" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" font-weight="700" fill="#2E6B30" letter-spacing="1">02</text>
-<text x="563.0" y="280" font-size="21" font-weight="900" fill="#0A0A0A">Ask the net</text>
-<rect x="563.0" y="294" width="141.0" height="1.5" fill="#0A0A0A" opacity="0.15"/>
-<text x="563.0" y="320" font-size="16" fill="#0A0A0A" opacity="0.7">a transformer over</text>
-<text x="563.0" y="341" font-size="16" fill="#0A0A0A" opacity="0.7">the 64 squares,</text>
-<text x="563.0" y="362" font-size="16" fill="#0A0A0A" opacity="0.7">FP8 inside</text>
-<polyline points="722,300 743,300" fill="none" stroke="#0A0A0A" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#a)"/>
-<rect x="746.0" y="220" width="177.0" height="160" fill="#FBFAF6" stroke="#0A0A0A" stroke-width="2"/>
-<text x="764.0" y="250" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" font-weight="700" fill="#2E6B30" letter-spacing="1">03</text>
-<text x="764.0" y="280" font-size="21" font-weight="900" fill="#0A0A0A">Back up</text>
-<rect x="764.0" y="294" width="141.0" height="1.5" fill="#0A0A0A" opacity="0.15"/>
-<text x="764.0" y="320" font-size="16" fill="#0A0A0A" opacity="0.7">scores, depth by</text>
-<text x="764.0" y="341" font-size="16" fill="#0A0A0A" opacity="0.7">depth; wins and</text>
-<text x="764.0" y="362" font-size="16" fill="#0A0A0A" opacity="0.7">losses kept exact</text>
-<polyline points="923,300 944,300" fill="none" stroke="#0A0A0A" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#a)"/>
-<rect x="947.0" y="220" width="177.0" height="160" fill="#FBFAF6" stroke="#0A0A0A" stroke-width="2"/>
-<text x="965.0" y="250" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" font-weight="700" fill="#2E6B30" letter-spacing="1">04</text>
-<text x="965.0" y="280" font-size="21" font-weight="900" fill="#0A0A0A">Price lines</text>
-<rect x="965.0" y="294" width="141.0" height="1.5" fill="#0A0A0A" opacity="0.15"/>
-<text x="965.0" y="320" font-size="16" fill="#0A0A0A" opacity="0.7">what each untried</text>
-<text x="965.0" y="341" font-size="16" fill="#0A0A0A" opacity="0.7">move is worth</text>
-<polyline points="1035.5,380 1035.5,394 1025.5,404 442.5,404 432.5,394 432.5,384" fill="none" stroke="#2E6B30" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#g)"/>
-<rect x="654.0" y="392" width="160" height="24" fill="#E6ECDF"/>
-<text x="734.0" y="410" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" font-weight="700" fill="#2E6B30" letter-spacing="2" text-anchor="middle">NEXT ROUND</text>
-<text x="56" y="506" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" fill="#0A0A0A" opacity="0.6" letter-spacing="6">LEARNING</text>
-<rect x="56.0" y="528" width="193.0" height="116" fill="#FBFAF6" stroke="#0A0A0A" stroke-width="2"/>
-<text x="74.0" y="564" font-size="19" font-weight="900" fill="#0A0A0A">Self-play</text>
-<text x="74.0" y="594" font-size="16" fill="#0A0A0A" opacity="0.7">thousands of</text>
-<text x="74.0" y="615" font-size="16" fill="#0A0A0A" opacity="0.7">games at once</text>
-<polyline points="249,586 270,586" fill="none" stroke="#0A0A0A" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#a)"/>
-<rect x="273.0" y="528" width="193.0" height="116" fill="#FBFAF6" stroke="#0A0A0A" stroke-width="2"/>
-<text x="291.0" y="564" font-size="19" font-weight="900" fill="#0A0A0A">Endgame tables</text>
-<text x="291.0" y="594" font-size="16" fill="#0A0A0A" opacity="0.7">exact results,</text>
-<text x="291.0" y="615" font-size="16" fill="#0A0A0A" opacity="0.7">5 men or fewer</text>
-<polyline points="466,586 487,586" fill="none" stroke="#0A0A0A" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#a)"/>
-<rect x="490.0" y="528" width="193.0" height="116" fill="#FBFAF6" stroke="#0A0A0A" stroke-width="2"/>
-<text x="508.0" y="564" font-size="19" font-weight="900" fill="#0A0A0A">Training</text>
-<text x="508.0" y="594" font-size="16" fill="#0A0A0A" opacity="0.7">on its own</text>
-<text x="508.0" y="615" font-size="16" fill="#0A0A0A" opacity="0.7">games only</text>
-<polyline points="683,586 704,586" fill="none" stroke="#0A0A0A" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#a)"/>
-<rect x="707.0" y="528" width="193.0" height="116" fill="#FBFAF6" stroke="#2E6B30" stroke-width="3"/>
-<text x="725.0" y="564" font-size="19" font-weight="900" fill="#2E6B30">New net</text>
-<text x="725.0" y="594" font-size="16" fill="#0A0A0A" opacity="0.7">straight back</text>
-<text x="725.0" y="615" font-size="16" fill="#0A0A0A" opacity="0.7">into self-play</text>
-<polyline points="803.5,644 803.5,668 793.5,678 162.5,678 152.5,668 152.5,648" fill="none" stroke="#0A0A0A" stroke-width="2.5" stroke-linejoin="miter" marker-end="url(#a)"/>
-<rect x="944" y="528" width="200" height="116" fill="#F3F2EC" stroke="#0A0A0A" stroke-width="2" stroke-dasharray="8 6"/>
-<text x="962" y="564" font-size="19" font-weight="900" fill="#0A0A0A">Stockfish</text>
-<text x="962" y="594" font-size="16" fill="#0A0A0A" opacity="0.7">measures strength,</text>
-<text x="962" y="615" font-size="16" fill="#0A0A0A" opacity="0.7">never trains</text>
-<polyline points="944,586 903,586" fill="none" stroke="#0A0A0A" stroke-width="2.5" stroke-linejoin="miter" stroke-dasharray="6 5" marker-end="url(#a)"/>
-<rect x="0.75" y="0.75" width="1198.5" height="718.5" fill="none" stroke="#0A0A0A" stroke-width="1.5" opacity="0.14"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="1200" height="720" font-family="Tahoma, 'MS Sans Serif', Verdana, Geneva, sans-serif" role="img" aria-label="How Kingsgrove works, drawn as Windows 95 windows. CPU: queues one replay a round, then waits; reads the answer once, when time is up. GPU, one round recorded as CUDA graphs, in thousands of trees side by side: 1 choose the best new lines in every tree, 2 ask the net (a transformer over the 64 squares, FP8 inside), 3 back up scores depth by depth with wins and losses kept exact, 4 price what each untried move is worth, then the next round. Recording the whole search gives about 9% more positions a second with identical answers. Learning: self-play, endgame tables (exact results at 5 pieces or fewer), training on its own games only, a new net straight back into self-play; 0 human games, 0 Stockfish labels. Stockfish only measures strength and never trains Kingsgrove.">
+<title>How Kingsgrove works</title>
+<defs><linearGradient id="tb" x1="0" x2="1"><stop offset="0" stop-color="#000080"/><stop offset="1" stop-color="#1084d0"/></linearGradient><linearGradient id="tbi" x1="0" x2="1"><stop offset="0" stop-color="#808080"/><stop offset="1" stop-color="#b5b5b5"/></linearGradient><pattern id="pb" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="8" height="10" fill="#000080"/></pattern><pattern id="dither" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="#dfdfdf"/><rect width="1" height="1" fill="#ffffff"/><rect x="1" y="1" width="1" height="1" fill="#ffffff"/></pattern><symbol id="wP" viewBox="0 0 40 40"><g fill="#ffffff" stroke="#000000" stroke-width="1.6" stroke-linejoin="round"><path d="M12 31h16v4h-16z"/><path d="M14 31c0-6 3-9 4.5-11h3c1.5 2 4.5 5 4.5 11z"/><path d="M15.5 17.5h9v3h-9z"/><path d="M20 7a5 5 0 1 1 0 10a5 5 0 1 1 0-10z"/></g></symbol><symbol id="bP" viewBox="0 0 40 40"><g fill="#000000" stroke="#000000" stroke-width="2.6" stroke-linejoin="round"><path d="M12 31h16v4h-16z"/><path d="M14 31c0-6 3-9 4.5-11h3c1.5 2 4.5 5 4.5 11z"/><path d="M15.5 17.5h9v3h-9z"/><path d="M20 7a5 5 0 1 1 0 10a5 5 0 1 1 0-10z"/></g><g fill="#000000" stroke="#e8e8e8" stroke-width="0.9" stroke-linejoin="round"><path d="M12 31h16v4h-16z"/><path d="M14 31c0-6 3-9 4.5-11h3c1.5 2 4.5 5 4.5 11z"/><path d="M15.5 17.5h9v3h-9z"/><path d="M20 7a5 5 0 1 1 0 10a5 5 0 1 1 0-10z"/></g></symbol><symbol id="wR" viewBox="0 0 40 40"><g fill="#ffffff" stroke="#000000" stroke-width="1.6" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M12 28h16v3h-16z"/><path d="M14 15h12v13h-12z"/><path d="M12 12h16v3h-16z"/><path d="M11 5h4v3h3v-3h4v3h3v-3h4v7h-18z"/></g></symbol><symbol id="bR" viewBox="0 0 40 40"><g fill="#000000" stroke="#000000" stroke-width="2.6" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M12 28h16v3h-16z"/><path d="M14 15h12v13h-12z"/><path d="M12 12h16v3h-16z"/><path d="M11 5h4v3h3v-3h4v3h3v-3h4v7h-18z"/></g><g fill="#000000" stroke="#e8e8e8" stroke-width="0.9" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M12 28h16v3h-16z"/><path d="M14 15h12v13h-12z"/><path d="M12 12h16v3h-16z"/><path d="M11 5h4v3h3v-3h4v3h3v-3h4v7h-18z"/></g></symbol><symbol id="wN" viewBox="0 0 40 40"><g fill="#ffffff" stroke="#000000" stroke-width="1.6" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M13 31C13 25 17 23 17 20L12 22.5C10 23.5 7.5 21.5 8.5 19L11 14C12.5 10.5 16 8 19 7.2L20 4L22.5 7C27.5 9 30 15.5 29 31Z"/></g><path d="M24 10C27 15 27.5 22 26.5 29" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round"/><circle cx="17.6" cy="12" r="1.4" fill="#000000"/></symbol><symbol id="bN" viewBox="0 0 40 40"><g fill="#000000" stroke="#000000" stroke-width="2.6" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M13 31C13 25 17 23 17 20L12 22.5C10 23.5 7.5 21.5 8.5 19L11 14C12.5 10.5 16 8 19 7.2L20 4L22.5 7C27.5 9 30 15.5 29 31Z"/></g><g fill="#000000" stroke="#e8e8e8" stroke-width="0.9" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M13 31C13 25 17 23 17 20L12 22.5C10 23.5 7.5 21.5 8.5 19L11 14C12.5 10.5 16 8 19 7.2L20 4L22.5 7C27.5 9 30 15.5 29 31Z"/></g><path d="M24 10C27 15 27.5 22 26.5 29" fill="none" stroke="#e8e8e8" stroke-width="0.9" stroke-linecap="round"/><circle cx="17.6" cy="12" r="1.4" fill="#e8e8e8"/></symbol><symbol id="wB" viewBox="0 0 40 40"><g fill="#ffffff" stroke="#000000" stroke-width="1.6" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M14 31l2-4h8l2 4z"/><path d="M15 24h10v3h-10z"/><path d="M20 7.5C26 11.5 28 18 24 24H16C12 18 14 11.5 20 7.5z"/><path d="M20 3a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z"/></g><path d="M22.5 12l-4.5 5.5" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round"/></symbol><symbol id="bB" viewBox="0 0 40 40"><g fill="#000000" stroke="#000000" stroke-width="2.6" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M14 31l2-4h8l2 4z"/><path d="M15 24h10v3h-10z"/><path d="M20 7.5C26 11.5 28 18 24 24H16C12 18 14 11.5 20 7.5z"/><path d="M20 3a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z"/></g><g fill="#000000" stroke="#e8e8e8" stroke-width="0.9" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M14 31l2-4h8l2 4z"/><path d="M15 24h10v3h-10z"/><path d="M20 7.5C26 11.5 28 18 24 24H16C12 18 14 11.5 20 7.5z"/><path d="M20 3a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z"/></g><path d="M22.5 12l-4.5 5.5" fill="none" stroke="#e8e8e8" stroke-width="0.9" stroke-linecap="round"/></symbol><symbol id="wQ" viewBox="0 0 40 40"><g fill="#ffffff" stroke="#000000" stroke-width="1.6" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M11 27h18v4h-18z"/><path d="M11 27L8 12L13.5 20L14 9L18 18.5L20 7L22 18.5L26 9L26.5 20L32 12L29 27z"/><path d="M8 9a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/><path d="M14 6a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/><path d="M20 4a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/><path d="M26 6a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/><path d="M32 9a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/></g></symbol><symbol id="bQ" viewBox="0 0 40 40"><g fill="#000000" stroke="#000000" stroke-width="2.6" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M11 27h18v4h-18z"/><path d="M11 27L8 12L13.5 20L14 9L18 18.5L20 7L22 18.5L26 9L26.5 20L32 12L29 27z"/><path d="M8 9a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/><path d="M14 6a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/><path d="M20 4a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/><path d="M26 6a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/><path d="M32 9a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/></g><g fill="#000000" stroke="#e8e8e8" stroke-width="0.9" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M11 27h18v4h-18z"/><path d="M11 27L8 12L13.5 20L14 9L18 18.5L20 7L22 18.5L26 9L26.5 20L32 12L29 27z"/><path d="M8 9a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/><path d="M14 6a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/><path d="M20 4a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/><path d="M26 6a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/><path d="M32 9a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"/></g></symbol><symbol id="wK" viewBox="0 0 40 40"><g fill="#ffffff" stroke="#000000" stroke-width="1.6" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M18.5 2.5h3v3h3v3h-3v6h-3v-6h-3v-3h3z"/><path d="M11 27h18v4h-18z"/><path d="M11 27C7 21 9 14 15 14C18 14 19.5 16.5 20 19C20.5 16.5 22 14 25 14C31 14 33 21 29 27z"/></g><path d="M20 19v8" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round"/></symbol><symbol id="bK" viewBox="0 0 40 40"><g fill="#000000" stroke="#000000" stroke-width="2.6" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M18.5 2.5h3v3h3v3h-3v6h-3v-6h-3v-3h3z"/><path d="M11 27h18v4h-18z"/><path d="M11 27C7 21 9 14 15 14C18 14 19.5 16.5 20 19C20.5 16.5 22 14 25 14C31 14 33 21 29 27z"/></g><g fill="#000000" stroke="#e8e8e8" stroke-width="0.9" stroke-linejoin="round"><path d="M10 31h20v4h-20z"/><path d="M18.5 2.5h3v3h3v3h-3v6h-3v-6h-3v-3h3z"/><path d="M11 27h18v4h-18z"/><path d="M11 27C7 21 9 14 15 14C18 14 19.5 16.5 20 19C20.5 16.5 22 14 25 14C31 14 33 21 29 27z"/></g><path d="M20 19v8" fill="none" stroke="#e8e8e8" stroke-width="0.9" stroke-linecap="round"/></symbol><symbol id="i-gpu" viewBox="0 0 32 32"><rect x="2" y="7" width="28" height="15" fill="#c0c0c0" stroke="#000"/><rect x="3" y="8" width="26" height="1" fill="#fff"/><circle cx="10" cy="14.5" r="5.5" fill="#404040" stroke="#000"/><circle cx="22" cy="14.5" r="5.5" fill="#404040" stroke="#000"/><path d="M10 9.5v10M5 14.5h10M22 9.5v10M17 14.5h10" stroke="#808080"/><circle cx="10" cy="14.5" r="1.5" fill="#c0c0c0"/><circle cx="22" cy="14.5" r="1.5" fill="#c0c0c0"/><rect x="4" y="22" width="22" height="3" fill="#008000" stroke="#000"/><path d="M6 25v3M9 25v3M12 25v3M15 25v3M18 25v3M21 25v3M24 25v3" stroke="#c0a000" stroke-width="1.6"/><rect x="29" y="9" width="2" height="11" fill="#808080"/></symbol><symbol id="i-selfplay" viewBox="0 0 32 32"><rect x="3" y="3" width="26" height="20" fill="#c0c0c0" stroke="#000"/><rect x="6" y="6" width="20" height="14" fill="#fff"/><path d="M6 6h5v5h-5zM16 6h5v5h-5zM11 11h5v5h-5zM21 11h5v5h-5zM6 16h5v4h-5zM16 16h5v4h-5z" fill="#5f9ea0"/><rect x="11" y="23" width="10" height="3" fill="#808080" stroke="#000"/><rect x="6" y="26" width="20" height="4" fill="#c0c0c0" stroke="#000"/><rect x="22" y="27.5" width="2" height="1" fill="#00ff00"/></symbol><symbol id="i-tables" viewBox="0 0 32 32"><rect x="4" y="22" width="25" height="7" fill="#000080" stroke="#000"/><rect x="26" y="23" width="2" height="5" fill="#fff"/><rect x="6" y="15" width="23" height="7" fill="#800000" stroke="#000"/><rect x="7" y="16" width="2" height="5" fill="#fff"/><rect x="3" y="8" width="23" height="7" fill="#008000" stroke="#000"/><rect x="23" y="9" width="2" height="5" fill="#fff"/><path d="M9 18.5h12M8 11.5h12M8 25.5h14" stroke="#ffff00"/></symbol><symbol id="i-ruler" viewBox="0 0 32 32"><ellipse cx="14" cy="11" rx="9" ry="5.5" fill="#1084d0" stroke="#000"/><path d="M22 11l7-5v10z" fill="#1084d0" stroke="#000" stroke-linejoin="round"/><circle cx="9.5" cy="9.5" r="1.4" fill="#fff"/><path d="M13 8c2 2 2 4 0 6" fill="none" stroke="#000080"/><rect x="2" y="20" width="28" height="9" fill="#ffff00" stroke="#000"/><path d="M5 20v5M8 20v3M11 20v5M14 20v3M17 20v5M20 20v3M23 20v5M26 20v3" stroke="#000"/></symbol><symbol id="i-bin" viewBox="0 0 32 32"><path d="M8 10h16l-2 19H10z" fill="#c0c0c0" stroke="#000" stroke-width="1.4"/><path d="M5 2l6 1-1 7-5-2zM12 1h8l1 8h-9zM21 3l6-1 1 7-6 1z" fill="#fff" stroke="#000"/><rect x="6" y="8" width="20" height="3" fill="#dfdfdf" stroke="#000" stroke-width="1.2"/><rect x="12" y="13" width="2" height="12" fill="#808080"/><rect x="18" y="13" width="2" height="12" fill="#808080"/><path d="M9.5 12v14" stroke="#fff"/></symbol><symbol id="i-cpu" viewBox="0 0 32 32"><rect x="7" y="7" width="18" height="18" fill="#404040" stroke="#000"/><rect x="11" y="11" width="10" height="10" fill="#808080"/><path d="M10 3v4M14 3v4M18 3v4M22 3v4M10 25v4M14 25v4M18 25v4M22 25v4M3 10h4M3 14h4M3 18h4M3 22h4M25 10h4M25 14h4M25 18h4M25 22h4" stroke="#c0a000" stroke-width="1.6"/></symbol><symbol id="i-info" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#fff" stroke="#000"/><circle cx="16" cy="16" r="11" fill="#0000ff"/><rect x="14" y="13" width="4" height="11" fill="#fff"/><rect x="14" y="7" width="4" height="4" fill="#fff"/></symbol><symbol id="i-folder" viewBox="0 0 32 32"><path d="M2 8h11l3 3h14v16H2z" fill="#ffd84d" stroke="#000" stroke-width="1.3"/><path d="M4 12h24v13H4z" fill="#ffe98a"/><rect x="2" y="8" width="11" height="3" fill="#e0b000" stroke="#000"/></symbol><symbol id="i-net" viewBox="0 0 32 32"><rect x="3" y="3" width="26" height="26" fill="#fff" stroke="#000"/><path d="M8 8h4v4h-4zM14 8h4v4h-4zM20 8h4v4h-4zM8 20h4v4h-4zM14 20h4v4h-4zM20 20h4v4h-4z" fill="#000080"/><path d="M10 12l6 8M10 12l12 8M16 12l-6 8M16 12l6 8M22 12l-12 8M22 12l-6 8" stroke="#1084d0"/></symbol><symbol id="i-chart" viewBox="0 0 32 32"><rect x="3" y="3" width="26" height="26" fill="#fff" stroke="#000"/><path d="M7 25V8M7 25h19" stroke="#000"/><rect x="10" y="17" width="4" height="8" fill="#808080"/><rect x="17" y="10" width="4" height="15" fill="#000080"/></symbol><symbol id="i-flag" viewBox="0 0 32 32"><path d="M3 6c4-2 7-2 12 0v11c-5-2-8-2-12 0z" fill="#ff0000"/><path d="M17 6c4 2 7 2 12 0v11c-4 2-8 2-12 0z" fill="#00a000"/><path d="M3 19c4-2 7-2 12 0v11c-5-2-8-2-12 0z" fill="#0000ff"/><path d="M17 19c4 2 7 2 12 0v11c-4 2-8 2-12 0z" fill="#ffd800"/></symbol><symbol id="i-speaker" viewBox="0 0 32 32"><path d="M5 12h7l9-7v22l-9-7H5z" fill="#c0c0c0" stroke="#000" stroke-width="2"/><path d="M24 11c3 3 3 7 0 10M27 8c5 5 5 11 0 16" fill="none" stroke="#000" stroke-width="2"/></symbol><symbol id="i-knight" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" fill="#000080"/><use href="#wN" x="1" y="1" width="30" height="30"/></symbol><symbol id="i-doc" viewBox="0 0 32 32"><path d="M7 2h13l6 6v22H7z" fill="#fff" stroke="#000" stroke-width="1.5"/><path d="M20 2v6h6" fill="#dfdfdf" stroke="#000" stroke-width="1.5"/><rect x="11" y="13" width="11" height="2" fill="#000080"/><rect x="11" y="17" width="11" height="2" fill="#000080"/><rect x="11" y="21" width="7" height="2" fill="#000080"/></symbol></defs>
+<rect width="800" height="480" fill="#008080"/>
+<rect x="10" y="10" width="150" height="214" fill="#c0c0c0"/>
+<path fill="#dfdfdf" d="M10 10h149v1h-149zM10 10h1v213h-1z"/>
+<path fill="#000000" d="M10 223h150v1h-150zM159 10h1v214h-1z"/>
+<path fill="#ffffff" d="M11 11h147v1h-147zM11 11h1v211h-1z"/>
+<path fill="#808080" d="M11 222h148v1h-148zM158 11h1v212h-1z"/>
+<rect x="13" y="13" width="144" height="18" fill="url(#tbi)"/>
+<use href="#i-cpu" x="15" y="14" width="16" height="16"/>
+<text x="35" y="26" font-size="11" font-weight="700" fill="#dfdfdf">CPU</text>
+<rect x="139" y="15" width="16" height="14" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M139 15h15v1h-15zM139 15h1v13h-1z"/>
+<path fill="#000000" d="M139 28h16v1h-16zM154 15h1v14h-1z"/>
+<path fill="#dfdfdf" d="M140 16h13v1h-13zM140 16h1v11h-1z"/>
+<path fill="#808080" d="M140 27h14v1h-14zM153 16h1v12h-1z"/>
+<path fill="#000000" d="M143 18h2v1h-2zM149 18h2v1h-2zM144 19h2v1h-2zM148 19h2v1h-2zM145 20h2v1h-2zM147 20h2v1h-2zM146 21h2v1h-2zM146 21h2v1h-2zM147 22h2v1h-2zM145 22h2v1h-2zM148 23h2v1h-2zM144 23h2v1h-2zM149 24h2v1h-2zM143 24h2v1h-2z"/>
+<rect x="16" y="36" width="138" height="161" fill="#ffffff"/>
+<path fill="#808080" d="M16 36h137v1h-137zM16 36h1v160h-1z"/>
+<path fill="#ffffff" d="M16 196h138v1h-138zM153 36h1v161h-1z"/>
+<path fill="#000000" d="M17 37h135v1h-135zM17 37h1v158h-1z"/>
+<path fill="#dfdfdf" d="M17 195h136v1h-136zM152 37h1v159h-1z"/>
+<use href="#i-cpu" x="69" y="45" width="32" height="32"/>
+<text x="26" y="99" font-size="13" font-weight="700" fill="#000000">Queues</text>
+<text x="26" y="115" font-size="11" fill="#000000">one replay a round,</text>
+<text x="26" y="129" font-size="11" fill="#000000">then waits.</text>
+<text x="26" y="157" font-size="13" font-weight="700" fill="#000000">Reads</text>
+<text x="26" y="173" font-size="11" fill="#000000">the answer once,</text>
+<text x="26" y="187" font-size="11" fill="#000000">when time is up.</text>
+<path fill="#808080" d="M14 202h141v1h-141zM14 202h1v17h-1z"/>
+<path fill="#ffffff" d="M14 219h142v1h-142zM155 202h1v18h-1z"/>
+<text x="19" y="215" font-size="11" fill="#000000">Only queues</text>
+<polygon points="163.0,94.0 190.0,94.0 190.0,97.5 197.0,93.0 190.0,88.5 190.0,92.0 163.0,92.0" fill="#000000"/>
+<polygon points="162.0,93.0 189.0,93.0 189.0,96.5 196.0,92.0 189.0,87.5 189.0,91.0 162.0,91.0" fill="#ffffff"/>
+<polygon points="197.0,164.0 170.0,164.0 170.0,160.5 163.0,165.0 170.0,169.5 170.0,166.0 197.0,166.0" fill="#000000"/>
+<polygon points="196.0,163.0 169.0,163.0 169.0,159.5 162.0,164.0 169.0,168.5 169.0,165.0 196.0,165.0" fill="#ffffff"/>
+<text x="180" y="85" font-size="10" fill="#000000" text-anchor="middle">queue</text>
+<text x="179" y="84" font-size="10" fill="#ffffff" text-anchor="middle">queue</text>
+<text x="180" y="183" font-size="10" fill="#000000" text-anchor="middle">answer</text>
+<text x="179" y="182" font-size="10" fill="#ffffff" text-anchor="middle">answer</text>
+<rect x="200" y="10" width="590" height="214" fill="#c0c0c0"/>
+<path fill="#dfdfdf" d="M200 10h589v1h-589zM200 10h1v213h-1z"/>
+<path fill="#000000" d="M200 223h590v1h-590zM789 10h1v214h-1z"/>
+<path fill="#ffffff" d="M201 11h587v1h-587zM201 11h1v211h-1z"/>
+<path fill="#808080" d="M201 222h588v1h-588zM788 11h1v212h-1z"/>
+<rect x="203" y="13" width="584" height="18" fill="url(#tb)"/>
+<use href="#i-gpu" x="205" y="14" width="16" height="16"/>
+<text x="225" y="26" font-size="11" font-weight="700" fill="#ffffff">GPU — one round, recorded as CUDA graphs</text>
+<rect x="769" y="15" width="16" height="14" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M769 15h15v1h-15zM769 15h1v13h-1z"/>
+<path fill="#000000" d="M769 28h16v1h-16zM784 15h1v14h-1z"/>
+<path fill="#dfdfdf" d="M770 16h13v1h-13zM770 16h1v11h-1z"/>
+<path fill="#808080" d="M770 27h14v1h-14zM783 16h1v12h-1z"/>
+<path fill="#000000" d="M773 18h2v1h-2zM779 18h2v1h-2zM774 19h2v1h-2zM778 19h2v1h-2zM775 20h2v1h-2zM777 20h2v1h-2zM776 21h2v1h-2zM776 21h2v1h-2zM777 22h2v1h-2zM775 22h2v1h-2zM778 23h2v1h-2zM774 23h2v1h-2zM779 24h2v1h-2zM773 24h2v1h-2z"/>
+<rect x="751" y="15" width="16" height="14" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M751 15h15v1h-15zM751 15h1v13h-1z"/>
+<path fill="#000000" d="M751 28h16v1h-16zM766 15h1v14h-1z"/>
+<path fill="#dfdfdf" d="M752 16h13v1h-13zM752 16h1v11h-1z"/>
+<path fill="#808080" d="M752 27h14v1h-14zM765 16h1v12h-1z"/>
+<path fill="#000000" d="M754 17h9v2h-9zM754 17h1v9h-1zM762 17h1v9h-1zM754 25h9v1h-9z"/>
+<rect x="735" y="15" width="16" height="14" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M735 15h15v1h-15zM735 15h1v13h-1z"/>
+<path fill="#000000" d="M735 28h16v1h-16zM750 15h1v14h-1z"/>
+<path fill="#dfdfdf" d="M736 16h13v1h-13zM736 16h1v11h-1z"/>
+<path fill="#808080" d="M736 27h14v1h-14zM749 16h1v12h-1z"/>
+<path fill="#000000" d="M739 24h6v2h-6z"/>
+<rect x="206" y="36" width="578" height="161" fill="#ffffff"/>
+<path fill="#808080" d="M206 36h577v1h-577zM206 36h1v160h-1z"/>
+<path fill="#ffffff" d="M206 196h578v1h-578zM783 36h1v161h-1z"/>
+<path fill="#000000" d="M207 37h575v1h-575zM207 37h1v158h-1z"/>
+<path fill="#dfdfdf" d="M207 195h576v1h-576zM782 37h1v159h-1z"/>
+<rect x="222" y="48" width="120" height="100" fill="#c0c0c0"/>
+<path fill="#dfdfdf" d="M222 48h119v1h-119zM222 48h1v99h-1z"/>
+<path fill="#000000" d="M222 147h120v1h-120zM341 48h1v100h-1z"/>
+<path fill="#ffffff" d="M223 49h117v1h-117zM223 49h1v97h-1z"/>
+<path fill="#808080" d="M223 146h118v1h-118zM340 49h1v98h-1z"/>
+<rect x="230" y="56" width="18" height="18" fill="#000080"/>
+<text x="239" y="69.5" font-size="12" font-weight="700" fill="#ffff00" text-anchor="middle">1</text>
+<text x="255" y="70" font-size="12" font-weight="700" fill="#000000">Choose</text>
+<rect x="230" y="80" width="104" height="1" fill="#808080"/>
+<rect x="230" y="81" width="104" height="1" fill="#ffffff"/>
+<text x="231" y="98" font-size="11" fill="#000000">the best new lines</text>
+<text x="231" y="112" font-size="11" fill="#000000">in every tree</text>
+<polygon points="345.0,99.0 354.0,99.0 354.0,102.5 361.0,98.0 354.0,93.5 354.0,97.0 345.0,97.0" fill="#000000"/>
+<rect x="364" y="48" width="120" height="100" fill="#c0c0c0"/>
+<path fill="#dfdfdf" d="M364 48h119v1h-119zM364 48h1v99h-1z"/>
+<path fill="#000000" d="M364 147h120v1h-120zM483 48h1v100h-1z"/>
+<path fill="#ffffff" d="M365 49h117v1h-117zM365 49h1v97h-1z"/>
+<path fill="#808080" d="M365 146h118v1h-118zM482 49h1v98h-1z"/>
+<rect x="372" y="56" width="18" height="18" fill="#000080"/>
+<text x="381" y="69.5" font-size="12" font-weight="700" fill="#ffff00" text-anchor="middle">2</text>
+<text x="397" y="70" font-size="12" font-weight="700" fill="#000000">Ask the net</text>
+<rect x="372" y="80" width="104" height="1" fill="#808080"/>
+<rect x="372" y="81" width="104" height="1" fill="#ffffff"/>
+<text x="373" y="98" font-size="11" fill="#000000">a transformer over</text>
+<text x="373" y="112" font-size="11" fill="#000000">the 64 squares,</text>
+<text x="373" y="126" font-size="11" fill="#000000">FP8 inside</text>
+<polygon points="487.0,99.0 496.0,99.0 496.0,102.5 503.0,98.0 496.0,93.5 496.0,97.0 487.0,97.0" fill="#000000"/>
+<rect x="506" y="48" width="120" height="100" fill="#c0c0c0"/>
+<path fill="#dfdfdf" d="M506 48h119v1h-119zM506 48h1v99h-1z"/>
+<path fill="#000000" d="M506 147h120v1h-120zM625 48h1v100h-1z"/>
+<path fill="#ffffff" d="M507 49h117v1h-117zM507 49h1v97h-1z"/>
+<path fill="#808080" d="M507 146h118v1h-118zM624 49h1v98h-1z"/>
+<rect x="514" y="56" width="18" height="18" fill="#000080"/>
+<text x="523" y="69.5" font-size="12" font-weight="700" fill="#ffff00" text-anchor="middle">3</text>
+<text x="539" y="70" font-size="12" font-weight="700" fill="#000000">Back up</text>
+<rect x="514" y="80" width="104" height="1" fill="#808080"/>
+<rect x="514" y="81" width="104" height="1" fill="#ffffff"/>
+<text x="515" y="98" font-size="11" fill="#000000">scores, depth by</text>
+<text x="515" y="112" font-size="11" fill="#000000">depth; wins and</text>
+<text x="515" y="126" font-size="11" fill="#000000">losses kept exact</text>
+<polygon points="629.0,99.0 638.0,99.0 638.0,102.5 645.0,98.0 638.0,93.5 638.0,97.0 629.0,97.0" fill="#000000"/>
+<rect x="648" y="48" width="120" height="100" fill="#c0c0c0"/>
+<path fill="#dfdfdf" d="M648 48h119v1h-119zM648 48h1v99h-1z"/>
+<path fill="#000000" d="M648 147h120v1h-120zM767 48h1v100h-1z"/>
+<path fill="#ffffff" d="M649 49h117v1h-117zM649 49h1v97h-1z"/>
+<path fill="#808080" d="M649 146h118v1h-118zM766 49h1v98h-1z"/>
+<rect x="656" y="56" width="18" height="18" fill="#000080"/>
+<text x="665" y="69.5" font-size="12" font-weight="700" fill="#ffff00" text-anchor="middle">4</text>
+<text x="681" y="70" font-size="12" font-weight="700" fill="#000000">Price lines</text>
+<rect x="656" y="80" width="104" height="1" fill="#808080"/>
+<rect x="656" y="81" width="104" height="1" fill="#ffffff"/>
+<text x="657" y="98" font-size="11" fill="#000000">what each untried</text>
+<text x="657" y="112" font-size="11" fill="#000000">move is worth</text>
+<polyline points="708,150 708,166 282,166 282,157" fill="none" stroke="#000080" stroke-width="2"/>
+<polygon points="283.0,158.0 283.0,157.0 286.5,157.0 282.0,150.0 277.5,157.0 281.0,157.0 281.0,158.0" fill="#000080"/>
+<rect x="455" y="159" width="80" height="14" fill="#ffffff"/>
+<text x="495" y="170" font-size="11" font-weight="700" fill="#000080" text-anchor="middle">next round</text>
+<path fill="#808080" d="M204 202h209v1h-209zM204 202h1v17h-1z"/>
+<path fill="#ffffff" d="M204 219h210v1h-210zM413 202h1v18h-1z"/>
+<text x="209" y="215" font-size="11" fill="#000000">× thousands of trees, side by side</text>
+<path fill="#808080" d="M416 202h369v1h-369zM416 202h1v17h-1z"/>
+<path fill="#ffffff" d="M416 219h370v1h-370zM785 202h1v18h-1z"/>
+<text x="421" y="215" font-size="11" fill="#000000">whole search recorded: about +9% positions a second, identical answers</text>
+<rect x="10" y="238" width="520" height="206" fill="#c0c0c0"/>
+<path fill="#dfdfdf" d="M10 238h519v1h-519zM10 238h1v205h-1z"/>
+<path fill="#000000" d="M10 443h520v1h-520zM529 238h1v206h-1z"/>
+<path fill="#ffffff" d="M11 239h517v1h-517zM11 239h1v203h-1z"/>
+<path fill="#808080" d="M11 442h518v1h-518zM528 239h1v204h-1z"/>
+<rect x="13" y="241" width="514" height="18" fill="url(#tbi)"/>
+<use href="#i-folder" x="15" y="242" width="16" height="16"/>
+<text x="35" y="254" font-size="11" font-weight="700" fill="#dfdfdf">Learning</text>
+<rect x="509" y="243" width="16" height="14" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M509 243h15v1h-15zM509 243h1v13h-1z"/>
+<path fill="#000000" d="M509 256h16v1h-16zM524 243h1v14h-1z"/>
+<path fill="#dfdfdf" d="M510 244h13v1h-13zM510 244h1v11h-1z"/>
+<path fill="#808080" d="M510 255h14v1h-14zM523 244h1v12h-1z"/>
+<path fill="#000000" d="M513 246h2v1h-2zM519 246h2v1h-2zM514 247h2v1h-2zM518 247h2v1h-2zM515 248h2v1h-2zM517 248h2v1h-2zM516 249h2v1h-2zM516 249h2v1h-2zM517 250h2v1h-2zM515 250h2v1h-2zM518 251h2v1h-2zM514 251h2v1h-2zM519 252h2v1h-2zM513 252h2v1h-2z"/>
+<rect x="491" y="243" width="16" height="14" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M491 243h15v1h-15zM491 243h1v13h-1z"/>
+<path fill="#000000" d="M491 256h16v1h-16zM506 243h1v14h-1z"/>
+<path fill="#dfdfdf" d="M492 244h13v1h-13zM492 244h1v11h-1z"/>
+<path fill="#808080" d="M492 255h14v1h-14zM505 244h1v12h-1z"/>
+<path fill="#000000" d="M494 245h9v2h-9zM494 245h1v9h-1zM502 245h1v9h-1zM494 253h9v1h-9z"/>
+<rect x="475" y="243" width="16" height="14" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M475 243h15v1h-15zM475 243h1v13h-1z"/>
+<path fill="#000000" d="M475 256h16v1h-16zM490 243h1v14h-1z"/>
+<path fill="#dfdfdf" d="M476 244h13v1h-13zM476 244h1v11h-1z"/>
+<path fill="#808080" d="M476 255h14v1h-14zM489 244h1v12h-1z"/>
+<path fill="#000000" d="M479 252h6v2h-6z"/>
+<text x="20" y="274" font-size="11"><tspan text-decoration="underline">F</tspan>ile</text>
+<text x="56" y="274" font-size="11"><tspan text-decoration="underline">E</tspan>dit</text>
+<text x="92" y="274" font-size="11"><tspan text-decoration="underline">V</tspan>iew</text>
+<text x="128" y="274" font-size="11"><tspan text-decoration="underline">H</tspan>elp</text>
+<rect x="16" y="281" width="508" height="136" fill="#ffffff"/>
+<path fill="#808080" d="M16 281h507v1h-507zM16 281h1v135h-1z"/>
+<path fill="#ffffff" d="M16 416h508v1h-508zM523 281h1v136h-1z"/>
+<path fill="#000000" d="M17 282h505v1h-505zM17 282h1v133h-1z"/>
+<path fill="#dfdfdf" d="M17 415h506v1h-506zM522 282h1v134h-1z"/>
+<use href="#i-selfplay" x="63.5" y="292" width="32" height="32"/>
+<text x="79.5" y="339" font-size="11" font-weight="700" fill="#000000" text-anchor="middle">Self-play</text>
+<text x="79.5" y="355" font-size="11" fill="#404040" text-anchor="middle">thousands of</text>
+<text x="79.5" y="368" font-size="11" fill="#404040" text-anchor="middle">games at once</text>
+<polygon points="105.5,309.0 173.5,309.0 173.5,312.5 180.5,308.0 173.5,303.5 173.5,307.0 105.5,307.0" fill="#000000"/>
+<use href="#i-tables" x="190.5" y="292" width="32" height="32"/>
+<text x="206.5" y="339" font-size="11" font-weight="700" fill="#000000" text-anchor="middle">Endgame tables</text>
+<text x="206.5" y="355" font-size="11" fill="#404040" text-anchor="middle">exact results,</text>
+<text x="206.5" y="368" font-size="11" fill="#404040" text-anchor="middle">5 pieces or fewer</text>
+<polygon points="232.5,309.0 300.5,309.0 300.5,312.5 307.5,308.0 300.5,303.5 300.5,307.0 232.5,307.0" fill="#000000"/>
+<use href="#i-chart" x="317.5" y="292" width="32" height="32"/>
+<text x="333.5" y="339" font-size="11" font-weight="700" fill="#000000" text-anchor="middle">Training</text>
+<text x="333.5" y="355" font-size="11" fill="#404040" text-anchor="middle">on its own</text>
+<text x="333.5" y="368" font-size="11" fill="#404040" text-anchor="middle">games only</text>
+<polygon points="359.5,309.0 427.5,309.0 427.5,312.5 434.5,308.0 427.5,303.5 427.5,307.0 359.5,307.0" fill="#000000"/>
+<use href="#i-net" x="444.5" y="292" width="32" height="32"/>
+<rect x="433.5" y="328" width="54" height="14" fill="#000080"/>
+<text x="460.5" y="339" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">New net</text>
+<text x="460.5" y="355" font-size="11" fill="#404040" text-anchor="middle">straight back</text>
+<text x="460.5" y="368" font-size="11" fill="#404040" text-anchor="middle">into self-play</text>
+<polyline points="460.5,384 460.5,396 79.5,396 79.5,390" fill="none" stroke="#000080" stroke-width="2"/>
+<polygon points="80.5,391.0 80.5,390.0 84.0,390.0 79.5,383.0 75.0,390.0 78.5,390.0 78.5,391.0" fill="#000080"/>
+<path fill="#808080" d="M14 422h79v1h-79zM14 422h1v17h-1z"/>
+<path fill="#ffffff" d="M14 439h80v1h-80zM93 422h1v18h-1z"/>
+<text x="19" y="435" font-size="11" fill="#000000">4 object(s)</text>
+<path fill="#808080" d="M96 422h429v1h-429zM96 422h1v17h-1z"/>
+<path fill="#ffffff" d="M96 439h430v1h-430zM525 422h1v18h-1z"/>
+<text x="101" y="435" font-size="11" fill="#000000">0 human games · 0 Stockfish labels</text>
+<rect x="590" y="268" width="200" height="150" fill="#c0c0c0"/>
+<path fill="#dfdfdf" d="M590 268h199v1h-199zM590 268h1v149h-1z"/>
+<path fill="#000000" d="M590 417h200v1h-200zM789 268h1v150h-1z"/>
+<path fill="#ffffff" d="M591 269h197v1h-197zM591 269h1v147h-1z"/>
+<path fill="#808080" d="M591 416h198v1h-198zM788 269h1v148h-1z"/>
+<rect x="593" y="271" width="194" height="18" fill="url(#tbi)"/>
+<text x="597" y="284" font-size="11" font-weight="700" fill="#dfdfdf">Stockfish</text>
+<rect x="769" y="273" width="16" height="14" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M769 273h15v1h-15zM769 273h1v13h-1z"/>
+<path fill="#000000" d="M769 286h16v1h-16zM784 273h1v14h-1z"/>
+<path fill="#dfdfdf" d="M770 274h13v1h-13zM770 274h1v11h-1z"/>
+<path fill="#808080" d="M770 285h14v1h-14zM783 274h1v12h-1z"/>
+<path fill="#000000" d="M773 276h2v1h-2zM779 276h2v1h-2zM774 277h2v1h-2zM778 277h2v1h-2zM775 278h2v1h-2zM777 278h2v1h-2zM776 279h2v1h-2zM776 279h2v1h-2zM777 280h2v1h-2zM775 280h2v1h-2zM778 281h2v1h-2zM774 281h2v1h-2zM779 282h2v1h-2zM773 282h2v1h-2z"/>
+<use href="#i-info" x="604" y="303" width="32" height="32"/>
+<text x="646" y="313" font-size="11" fill="#000000">Stockfish only</text>
+<text x="646" y="327" font-size="11" fill="#000000">measures strength.</text>
+<text x="646" y="349" font-size="11" fill="#000000">It never trains</text>
+<text x="646" y="363" font-size="11" fill="#000000">Kingsgrove.</text>
+<path fill="#000000" d="M653 385h75v1h-75zM653 407h75v1h-75zM653 385h1v23h-1zM727 385h1v23h-1z"/>
+<rect x="654" y="386" width="73" height="21" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M654 386h72v1h-72zM654 386h1v20h-1z"/>
+<path fill="#000000" d="M654 406h73v1h-73zM726 386h1v21h-1z"/>
+<path fill="#dfdfdf" d="M655 387h70v1h-70zM655 387h1v18h-1z"/>
+<path fill="#808080" d="M655 405h71v1h-71zM725 387h1v19h-1z"/>
+<rect x="657.5" y="389.5" width="66" height="14" fill="none" stroke="#000000" stroke-width="1" stroke-dasharray="1 1"/>
+<text x="690.5" y="400.46" font-size="11" fill="#000000" text-anchor="middle">OK</text>
+<line x1="588" y1="341" x2="542" y2="341" stroke="#000000" stroke-width="2" stroke-dasharray="4 3"/>
+<polygon points="543.0,340.0 543.0,340.0 543.0,336.5 536.0,341.0 543.0,345.5 543.0,342.0 543.0,342.0" fill="#000000"/>
+<line x1="587" y1="340" x2="541" y2="340" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 3"/>
+<polygon points="542.0,339.0 542.0,339.0 542.0,335.5 535.0,340.0 542.0,344.5 542.0,341.0 542.0,341.0" fill="#ffffff"/>
+<text x="562" y="331" font-size="10" fill="#000000" text-anchor="middle">measures</text>
+<text x="561" y="330" font-size="10" fill="#ffffff" text-anchor="middle">measures</text>
+<rect x="0" y="452" width="800" height="28" fill="#c0c0c0"/>
+<rect x="0" y="452" width="800" height="1" fill="#dfdfdf"/>
+<rect x="0" y="453" width="800" height="1" fill="#ffffff"/>
+<rect x="2" y="456" width="54" height="22" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M2 456h53v1h-53zM2 456h1v21h-1z"/>
+<path fill="#000000" d="M2 477h54v1h-54zM55 456h1v22h-1z"/>
+<path fill="#dfdfdf" d="M3 457h51v1h-51zM3 457h1v19h-1z"/>
+<path fill="#808080" d="M3 476h52v1h-52zM54 457h1v20h-1z"/>
+<use href="#i-flag" x="6" y="459" width="16" height="16"/>
+<text x="25" y="471" font-size="11" font-weight="700" fill="#000000">Start</text>
+<rect x="60" y="456" width="1" height="22" fill="#808080"/>
+<rect x="61" y="456" width="1" height="22" fill="#ffffff"/>
+<rect x="65" y="456" width="70" height="22" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M65 456h69v1h-69zM65 456h1v21h-1z"/>
+<path fill="#000000" d="M65 477h70v1h-70zM134 456h1v22h-1z"/>
+<path fill="#dfdfdf" d="M66 457h67v1h-67zM66 457h1v19h-1z"/>
+<path fill="#808080" d="M66 476h68v1h-68zM133 457h1v20h-1z"/>
+<use href="#i-cpu" x="69" y="459" width="16" height="16"/>
+<text x="88" y="471" font-size="11" fill="#000000">CPU</text>
+<rect x="138" y="456" width="70" height="22" fill="url(#dither)"/>
+<path fill="#000000" d="M138 456h69v1h-69zM138 456h1v21h-1z"/>
+<path fill="#ffffff" d="M138 477h70v1h-70zM207 456h1v22h-1z"/>
+<path fill="#808080" d="M139 457h67v1h-67zM139 457h1v19h-1z"/>
+<path fill="#dfdfdf" d="M139 476h68v1h-68zM206 457h1v20h-1z"/>
+<use href="#i-gpu" x="142" y="459" width="16" height="16"/>
+<text x="162" y="472" font-size="11" font-weight="700" fill="#000000">GPU</text>
+<rect x="211" y="456" width="96" height="22" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M211 456h95v1h-95zM211 456h1v21h-1z"/>
+<path fill="#000000" d="M211 477h96v1h-96zM306 456h1v22h-1z"/>
+<path fill="#dfdfdf" d="M212 457h93v1h-93zM212 457h1v19h-1z"/>
+<path fill="#808080" d="M212 476h94v1h-94zM305 457h1v20h-1z"/>
+<use href="#i-folder" x="215" y="459" width="16" height="16"/>
+<text x="234" y="471" font-size="11" fill="#000000">Learning</text>
+<rect x="310" y="456" width="96" height="22" fill="#c0c0c0"/>
+<path fill="#ffffff" d="M310 456h95v1h-95zM310 456h1v21h-1z"/>
+<path fill="#000000" d="M310 477h96v1h-96zM405 456h1v22h-1z"/>
+<path fill="#dfdfdf" d="M311 457h93v1h-93zM311 457h1v19h-1z"/>
+<path fill="#808080" d="M311 476h94v1h-94zM404 457h1v20h-1z"/>
+<use href="#i-info" x="314" y="459" width="16" height="16"/>
+<text x="333" y="471" font-size="11" fill="#000000">Stockfish</text>
+<path fill="#808080" d="M720 456h77v1h-77zM720 456h1v21h-1z"/>
+<path fill="#ffffff" d="M720 477h78v1h-78zM797 456h1v22h-1z"/>
+<use href="#i-speaker" x="725" y="459" width="16" height="16"/>
+<text x="792" y="471" font-size="11" fill="#000000" text-anchor="end">9:41 PM</text>
 </svg>
