@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Kingsgrove drawn as a Windows 95 desktop: a Kingsgrove.exe window shows a chessboard mid-game with Kingsgrove's move, bishop c1 to g5, arrowed; its engine panel reads eval +0.42, 20,000 positions a second, 384x8 net in FP8, 2560 Elo on Stockfish's UCI_Elo scale. A Welcome window shows a progress bar, climbing to 3600, at 2560." width="100%">
+  <img src="docs/banner_demo.svg" alt="Kingsgrove drawn as a Windows 95 desktop. A Kingsgrove.exe window replays a full demo game on a chessboard (Stockfish 16 playing both sides, drawn by the 50-move rule) while its engine panel shows each move and eval, 20,000 positions a second, 384x8 net in FP8, rating 2560 on Stockfish's UCI_Elo scale (not an official rating). A Welcome window: a chess engine that teaches itself on one gaming GPU; 0 human games and 0 Stockfish labels; every idea must win a match to stay; climbing to 4000, now at 2560." width="100%">
 </p>
 
 <p align="center">
