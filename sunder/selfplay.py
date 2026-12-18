@@ -413,7 +413,13 @@ class SelfPlay:
         if top - self.asked > self.Q:
             raise RuntimeError("The endgame table queue overflowed. Call settle more often.")
         q = torch.arange(self.asked, top, device="cuda") % self.Q
-        jobs, boards = self.tbq[q].tolist(), K.to_bytes(self.tbpos[q]).tolist()
+        self.fill(self.tbq[q].tolist(), K.to_bytes(self.tbpos[q]).tolist())
+        self.asked = top
+
+    def fill(self, jobs, boards):
+        """Endgame-table results for whole games: jobs are (first position's number, positions), boards the position after the last."""
+        if not jobs:
+            return
         at, res, left = [], [], []
         for (start, n), state in zip(jobs, boards):
             r, dtz = self.tables.ask(state)
@@ -427,7 +433,34 @@ class SelfPlay:
         at = torch.tensor(at, device="cuda")
         self.rres[at] = torch.tensor(res, dtype=torch.uint8, device="cuda")
         self.rleft[at] = torch.tensor(left, dtype=torch.int16, device="cuda")
-        self.asked = top
+
+    SHARED = (4, 5, 7, 8, 10, 11)                                        # counters another machine's games add to: games, moves, mates, draws, plies, too long
+
+    def export(self, since):
+        """Every game finished since `since` (an earlier counts()), as CPU tensors, policies numbered from 0."""
+        h = self.head.tolist(); n, m = h[0] - since["positions"], h[1] - since["policies"]
+        if n > self.R or m > self.RP:
+            raise RuntimeError("More games finished than the ring holds; export more often.")
+        i = torch.arange(since["positions"], h[0], device="cuda") % self.R
+        j = torch.arange(since["policies"], h[1], device="cuda") % self.RP
+        p = self.rpol[i]
+        out = {"rpos": self.rpos[i], "rres": self.rres[i], "rleft": self.rleft[i], "rpol": torch.where(p < 0, -1, p - since["policies"]),
+               "rmove": self.rmove[j], "rprob": self.rprob[j],
+               "counts": torch.tensor([h[k] - since[self.HEADS[k]] for k in self.SHARED], dtype=torch.int64)}
+        return {k: v.cpu() for k, v in out.items()}
+
+    def take(self, c, jobs=(), boards=()):
+        """Add another machine's games (from export, already checked) to the ring, then look up their endgame-table results.
+        jobs: (first position within c, positions) per game that reached 5 men; boards: the position after each one's last."""
+        n, m = len(c["rpos"]), len(c["rmove"])
+        at, pa = int(self.head[0]), int(self.head[1])
+        i = (torch.arange(n, device="cuda") + at) % self.R; j = (torch.arange(m, device="cuda") + pa) % self.RP
+        self.rpos[i] = c["rpos"].cuda(); self.rres[i] = c["rres"].cuda(); self.rleft[i] = c["rleft"].cuda()
+        p = c["rpol"].cuda(); self.rpol[i] = torch.where(p < 0, -1, p + pa)
+        self.rmove[j] = c["rmove"].cuda(); self.rprob[j] = c["rprob"].cuda()
+        add = torch.zeros(16, dtype=torch.int64); add[0], add[1] = n, m; add[list(self.SHARED)] = c["counts"]
+        self.head += add.cuda()
+        self.fill([(at + s, k) for s, k in jobs], list(boards))
 
     def set_surprise(self, kl):
         """How far the search must move the policy before a position counts as surprising."""

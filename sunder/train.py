@@ -33,6 +33,7 @@ ap.add_argument("--fill", type=int, default=300_000, help="positions to collect 
 ap.add_argument("--games", type=int, default=300, help="games in each Elo check")
 ap.add_argument("--fp8", action=argparse.BooleanOptionalAction, default=None,
                 help="self-play with the FP8 net, each round one CUDA graph (1.5x the moves, same games as unrecorded); on by default for nets 256 wide or more")
+ap.add_argument("--serve", help="HOST:PORT to take self-play games from other PCs (sunder/v2/worker.py), e.g. 100.73.177.8:8096")
 ap.add_argument("--gentle", action=argparse.BooleanOptionalAction, default=True, help="BelowNormal priority, a 6 GB card budget, breaks while someone is at the PC")
 a = ap.parse_args()
 if a.gentle:
@@ -93,7 +94,7 @@ def main():
     publish()
     if not old:
         save(at("gen_0000.pt"), {"size": a.size, "net": smooth.state_dict(), "gen": 0})
-    sp = SelfPlay(FastNet(player, calib, chunk=96) if fp8 else torch.compile(player),       # recorded once, below, for the whole run Tables(os.path.join(HERE, "..", "syzygy")),
+    sp = SelfPlay(FastNet(player, calib, chunk=96) if fp8 else torch.compile(player), Tables(os.path.join(HERE, "..", "syzygy")),     # recorded once, below, for the whole run
                   slots=a.slots, deep=a.deep, fast=a.fast, seed=1000 + st["step"])
     if fp8:
         sp.record()
@@ -107,13 +108,21 @@ def main():
     say(f"SUNDER {a.size} net, {sum(p.numel() for p in net.parameters()) / 1e6:.2f}M weights, generation {st['gen']}, "
         f"{'carrying on' if old else 'starting from random weights'}, {a.slots} games at once, {a.hours:g} hours")
 
-    t0 = last_gen = last_say = time.time()
+    feed = None
+    if a.serve:
+        sys.path.insert(1, os.path.join(HERE, "v2")); from feed import Feed; from fast import sample as fsample
+        feed = Feed(a.serve, say, fsample()); feed.publish(a.size, smooth, st["step"], st["gen"])
+    t0 = last_gen = last_say = last_feed = time.time()
     last, owed, sums, count = sp.counts(), 0.0, [0.0] * 5, 0
     base_moves, base_games, base_hours = st["moves"] - last["moves"], st["games"] - last["games"], st["hours"]
     said, kl_at = dict(last), 0.0
     while True:
         busy = time.time()
         c = sp.play(a.rounds)
+        if feed:
+            feed.drain(sp); c = sp.counts()                              # other PCs' games join the ring here, between rounds
+            if time.time() - last_feed > 600:
+                feed.publish(a.size, smooth, st["step"], st["gen"]); last_feed = time.time()
         fresh, last = c["positions"] - last["positions"], c
         if c["positions"] >= a.fill:
             owed += min(fresh, 4 * a.fill) * a.reuse / a.batch
@@ -195,6 +204,8 @@ def main():
             said = sp.counts(); sp.tally.zero_()
         if stop:
             say(f"most card memory held: {torch.cuda.max_memory_reserved() / 2 ** 30:.2f} GB")
+            if feed:
+                feed.close()
             say("Finished cleanly. Run the same command to carry on.")
             return
 
