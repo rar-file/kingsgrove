@@ -14,6 +14,7 @@ import kernels as K
 from arena import NetPlayer, RandomPlayer, StockfishPlayer, elo, match
 from net import SunderNet, load, losses, planes
 from selfplay import SelfPlay, Tables
+sys.path.insert(1, os.path.join(HERE, "v2")); from gentle import breathe, calm
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--run", default=os.path.join(HERE, "..", "runs", "main"))
@@ -25,11 +26,17 @@ ap.add_argument("--fast", type=int, default=32)
 ap.add_argument("--rounds", type=int, default=256, help="self-play rounds between training bursts")
 ap.add_argument("--reuse", type=float, default=6, help="times each position is trained on")
 ap.add_argument("--batch", type=int, default=2048)
+ap.add_argument("--piece", type=int, default=256, help="positions on the card at once; the batch is added up piece by piece")
 ap.add_argument("--lr", type=float, default=1e-3)
 ap.add_argument("--gen-minutes", type=float, default=20, help="time between saved generations")
 ap.add_argument("--fill", type=int, default=300_000, help="positions to collect before training starts")
 ap.add_argument("--games", type=int, default=300, help="games in each Elo check")
+ap.add_argument("--fp8", action=argparse.BooleanOptionalAction, default=None,
+                help="self-play with the FP8 net, each round one CUDA graph (1.5x the moves, same games as unrecorded); on by default for nets 256 wide or more")
+ap.add_argument("--gentle", action=argparse.BooleanOptionalAction, default=True, help="BelowNormal priority, a 6 GB card budget, breaks while someone is at the PC")
 a = ap.parse_args()
+if a.gentle:
+    calm()
 os.makedirs(a.run, exist_ok=True)
 at = lambda name: os.path.join(a.run, name)
 
@@ -69,15 +76,26 @@ def main():
     else:
         smooth.load_state_dict(net.state_dict())
 
+    fp8 = a.fp8 if a.fp8 is not None else net.d >= 256
+    if fp8:
+        sys.path.insert(1, os.path.join(HERE, "v2")); from fast import FastNet, sample
+        calib = sample()                                                 # fixed positions for measuring the FP8 input scales
+    sp = None
+
     @torch.no_grad()
     def publish():
         for p, q in zip(player.parameters(), smooth.parameters()):
             p.copy_(q)
+        if fp8 and sp is not None:                                       # FP8 weights are a copy, so rebuild them and record again
+            sp.record(FastNet(player, calib, chunk=512))
 
     publish()
     if not old:
         save(at("gen_0000.pt"), {"size": a.size, "net": smooth.state_dict(), "gen": 0})
-    sp = SelfPlay(torch.compile(player), Tables(os.path.join(HERE, "..", "syzygy")), slots=a.slots, deep=a.deep, fast=a.fast, seed=1000 + st["step"])
+    sp = SelfPlay(FastNet(player, calib, chunk=512) if fp8 else torch.compile(player), Tables(os.path.join(HERE, "..", "syzygy")),
+                  slots=a.slots, deep=a.deep, fast=a.fast, seed=1000 + st["step"])
+    if fp8:
+        sp.record()
     if old and os.path.exists(at("positions.pt")):
         ring = torch.load(at("positions.pt"), map_location="cuda", weights_only=True)
         n, m = len(ring["rpos"]), len(ring["rmove"])
@@ -93,6 +111,7 @@ def main():
     base_moves, base_games, base_hours = st["moves"] - last["moves"], st["games"] - last["games"], st["hours"]
     said, kl_at = dict(last), 0.0
     while True:
+        busy = time.time()
         c = sp.play(a.rounds)
         fresh, last = c["positions"] - last["positions"], c
         if c["positions"] >= a.fill:
@@ -108,22 +127,35 @@ def main():
                 mv = torch.where(turn[:, None], mv ^ 0b000111000111, mv)
                 for g in opt.param_groups:
                     g["lr"] = a.lr * min(1, (st["step"] + 1) / 1000)
-                with torch.autocast("cuda", torch.bfloat16):
-                    value, pol, under, length, gap = losses(net, x, res, left, mv, pr, ok)
-                    total = value + pol + under + 0.1 * length
                 opt.zero_grad(set_to_none=True)
-                total.backward()
+                # each loss is an average over its own positions (known results, searched policies, known lengths), so weigh
+                # every piece by its share of those: the summed gradient is then the whole batch's, exactly
+                known = res < 3
+                marks = torch.stack([known, ok.bool(), (left >= 0) & known], 1).float()
+                pieces = range(0, len(x), a.piece)
+                each = torch.stack([marks[k:k + a.piece].sum(0) for k in pieces]).tolist(); whole = [max(1.0, sum(c)) for c in zip(*each)]
+                part = torch.zeros(5, device="cuda")
+                for k, (cv, cp, cl) in zip(pieces, each):
+                    j = slice(k, k + a.piece); wv, wp, wl = cv / whole[0], cp / whole[1], cl / whole[2]
+                    with torch.autocast("cuda", torch.bfloat16):
+                        value, pol, under, length, gap = losses(net, x[j], res[j], left[j], mv[j], pr[j], ok[j])
+                        if not cv: value = value.nan_to_num(0.0) * 0              # no known results in this piece
+                        total = wv * value + wp * (pol + under) + 0.1 * wl * length
+                    total.backward()
+                    part += torch.stack([wv * value.detach(), wp * pol.detach(), wp * under.detach(), wl * length.detach(), wp * gap.detach()])
                 torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
                 opt.step()
                 st["step"] += 1
                 w = min(0.999, (1 + st["step"]) / (10 + st["step"]))
                 with torch.no_grad():
                     torch._foreach_lerp_(list(smooth.parameters()), list(net.parameters()), 1 - w)
-                acc += torch.stack([value.detach(), pol.detach(), under.detach(), length.detach(), gap.detach()])
+                acc += part
                 count += 1
                 owed -= 1
             sums = [p + q for p, q in zip(sums, acc.tolist())]
             publish()
+        if a.gentle:
+            torch.cuda.synchronize(); breathe(time.time() - busy)       # a short break for the card while someone is at the PC
         st["moves"], st["games"], st["hours"] = base_moves + c["moves"], base_games + c["games"], base_hours + (time.time() - t0) / 3600
         # keep "surprising" rare enough to mean something, however good or bad the net is
         kl, dv = (float(v) for v in sp.tally[:2] / max(1, c["deep"] - said["deep"]))
@@ -161,6 +193,7 @@ def main():
             last_gen = last_say = time.time()
             said = sp.counts(); sp.tally.zero_()
         if stop:
+            say(f"most card memory held: {torch.cuda.max_memory_reserved() / 2 ** 30:.2f} GB")
             say("Finished cleanly. Run the same command to carry on.")
             return
 
