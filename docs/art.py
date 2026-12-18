@@ -523,7 +523,9 @@ BIN = (("early_exit", "Stop the net after layer 2", "+21 ± 41", "not proven"),
        ("jumpy_0.5", "Volatility-scaled heat, 0.5", "−12 ± 30", "not proven"),
        ("jumpy_1.0", "Volatility-scaled heat, 1.0", "−46 ± 29", "worse"),
        ("fp8_train", "Training in FP8", "—", "the loss went NaN"),
-       ("muon", "Muon optimizer instead of AdamW", "−676 ± 127", "worse, despite a similar exam"))
+       ("muon", "Muon optimizer instead of AdamW", "−676 ± 127", "worse, despite a similar exam"),
+       ("rule_planes", "Exact attack and pin inputs", "—", "no gain on the exam"),
+       ("td_blend", "Value target: result + score 6 plies on", "−10 ± 29", "not proven"))
 
 
 def recycle():
@@ -559,7 +561,8 @@ def recycle():
     label = ("Recycle Bin: the ideas Kingsgrove dropped, with their results at equal time. Early exit after layer 2: +21 ± 41. "
              "Blended minimax backup N0 16: −12 ± 29; N0 64: +12 ± 27. Power-mean backup: −29 ± 28. Exact draw limits: −16 ± 29. "
              "CPU tactical checker: noticed only 15% of the engine's blunders. Volatility-scaled heat 0.5: −12 ± 30; 1.0: −46 ± 29. "
-             "Training in FP8: the loss went NaN. Muon optimizer: −676 ± 127. Some may be restored after retests.")
+             "Training in FP8: the loss went NaN. Muon optimizer: −676 ± 127. Exact attack and pin inputs: no gain on the exam. "
+             "Value target blending the result with the score 6 plies on: −10 ± 29. Some may be restored after retests.")
     return svg(W, H, label, b, "Recycle Bin")
 
 

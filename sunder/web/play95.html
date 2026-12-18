@@ -332,7 +332,7 @@ table.list tr:focus-within td,table.list tbody tr:hover td{background:var(--navy
         <tbody id="binRows"></tbody>
       </table>
     </div>
-    <div class="statusbar"><span>10 object(s)</span><span>Some may be restored after retests</span></div>
+    <div class="statusbar"><span>12 object(s)</span><span>Some may be restored after retests</span></div>
   </section>
 </div>
 
@@ -1011,7 +1011,9 @@ table.list tr:focus-within td,table.list tbody tr:hover td{background:var(--navy
     ['jumpy_0.5', 'Volatility-scaled heat, 0.5', '−12 ± 30', 'not proven'],
     ['jumpy_1.0', 'Volatility-scaled heat, 1.0', '−46 ± 29', 'worse'],
     ['fp8_train', 'Training in FP8', '—', 'the loss went NaN'],
-    ['muon', 'Muon optimizer instead of AdamW', '−676 ± 127', 'worse, despite a similar exam']
+    ['muon', 'Muon optimizer instead of AdamW', '−676 ± 127', 'worse, despite a similar exam'],
+    ['rule_planes', 'Exact attack and pin inputs', '—', 'no gain on the exam'],
+    ['td_blend', 'Value target: result + score 6 plies on', '−10 ± 29', 'not proven']
   ];
   $('binRows').innerHTML = BIN.map(function(r){
     return '<tr tabindex="0"><td><svg aria-hidden="true"><use href="#i-doc"/></svg>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td class="' +
