@@ -56,7 +56,7 @@ def main(a):
         part = busy / 60 / a.minutes
         if part >= 1: break
         for o, top in ((opt, a.lr), (muon, a.mlr)):
-            for g in o.param_groups if o else (): g["lr"] = top * min(1, (part + 1e-3) / 0.1) * (0.01 + 0.99 * 0.5 * (1 + math.cos(math.pi * part)))    # warm up over the first 10% of the run, however long it is
+            for g in o.param_groups if o else (): g["lr"] = top * min(1, max((step + 1) / 1000, part / 0.5)) * (0.01 + 0.99 * 0.5 * (1 + math.cos(math.pi * part)))    # warm up over 1,000 steps, or half the run if it is shorter (a ~100-step warmup kills the value head at lr 1e-2)
         for _ in range(10):
             parts = a.batch // a.piece; net.zero_grad(set_to_none=True)
             for _ in range(parts):

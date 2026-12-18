@@ -27,7 +27,7 @@ ap.add_argument("--rounds", type=int, default=256, help="self-play rounds betwee
 ap.add_argument("--reuse", type=float, default=6, help="times each position is trained on")
 ap.add_argument("--batch", type=int, default=2048)
 ap.add_argument("--piece", type=int, default=256, help="positions on the card at once; the batch is added up piece by piece")
-ap.add_argument("--lr", type=float, default=1e-3)
+ap.add_argument("--lr", type=float, default=3e-3)                      # beat 1e-2 by +207 +/- 53 at equal time (2026-12-18); 1e-3 was too low
 ap.add_argument("--gen-minutes", type=float, default=20, help="time between saved generations")
 ap.add_argument("--fill", type=int, default=300_000, help="positions to collect before training starts")
 ap.add_argument("--games", type=int, default=300, help="games in each Elo check")
