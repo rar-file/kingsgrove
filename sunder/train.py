@@ -76,6 +76,7 @@ def main():
     else:
         smooth.load_state_dict(net.state_dict())
 
+    trainee = type("Compiled", (), {"heads": staticmethod(torch.compile(net.heads))})       # the same sums, 1.2x faster
     fp8 = a.fp8 if a.fp8 is not None else net.d >= 256
     if fp8:
         sys.path.insert(1, os.path.join(HERE, "v2")); from fast import FastNet, sample
@@ -138,7 +139,7 @@ def main():
                 for k, (cv, cp, cl) in zip(pieces, each):
                     j = slice(k, k + a.piece); wv, wp, wl = cv / whole[0], cp / whole[1], cl / whole[2]
                     with torch.autocast("cuda", torch.bfloat16):
-                        value, pol, under, length, gap = losses(net, x[j], res[j], left[j], mv[j], pr[j], ok[j])
+                        value, pol, under, length, gap = losses(trainee, x[j], res[j], left[j], mv[j], pr[j], ok[j])
                         if not cv: value = value.nan_to_num(0.0) * 0              # no known results in this piece
                         total = wv * value + wp * (pol + under) + 0.1 * wl * length
                     total.backward()
