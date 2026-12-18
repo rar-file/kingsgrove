@@ -466,14 +466,15 @@ class SelfPlay:
         """How far the search must move the policy before a position counts as surprising."""
         self.gp[self.ksur_at] = struct.unpack("q", struct.pack("d", kl))[0]
 
-    def sample(self, n):
-        """A training batch: positions, results, half-moves left (-1 unknown), policy rows (moves, shares, valid)."""
+    def sample(self, n, index=False):
+        """A training batch: positions, results, half-moves left (-1 unknown), policy rows (moves, shares, valid); with index, also where they sit in the ring."""
         top, pol = int(self.head[0]), int(self.head[1])
         i = torch.randint(0, min(top, self.R), (n,), device="cuda")
         p = self.rpol[i]
         ok = (p >= 0) & (p >= pol - self.RP)
         r = torch.where(ok, p, 0) % self.RP
-        return self.rpos[i], self.rres[i].long(), self.rleft[i].float(), self.rmove[r].long(), self.rprob[r], ok
+        out = self.rpos[i], self.rres[i].long(), self.rleft[i].float(), self.rmove[r].long(), self.rprob[r], ok
+        return out + (i,) if index else out
 
 
 for _n in ("k_games", "k_slot"):

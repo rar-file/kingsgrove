@@ -49,6 +49,24 @@ def targets(ring, i, total, to_bytes, planes, rule_planes):
     return mv, shares, ok1, ctl, ok10
 
 
+@torch.no_grad()
+def ring_targets(sp, i, to_bytes, planes, rule_planes):
+    """The same targets read straight from a live self-play ring (sunder/selfplay.py), which wraps round and drops old policies.
+    A later position counts only if it was written after i (finished games are written whole, in order) and is the same game."""
+    top, R, RP, pol = int(sp.head[0]), sp.R, sp.RP, int(sp.head[1])
+    left, after = sp.rleft.long(), (top - 1 - i) % R                     # positions written since i
+    j1, j10 = (i + 1) % R, (i + 10) % R
+    p = sp.rpol[j1]
+    ok1 = (after >= 1) & (left[i] > 1) & (left[j1] == left[i] - 1) & (p >= 0) & (p >= pol - RP)
+    r = torch.where(ok1, p, 0) % RP
+    mv = sp.rmove[r].long() ^ 0b111000111000
+    shares = sp.rprob[r]
+    ok10 = (after >= 10) & (left[i] > 10) & (left[j10] == left[i] - 10)
+    rp = rule_planes(planes(to_bytes(sp.rpos[j10].contiguous()), torch.float32))
+    ctl = (torch.sign(rp[:, :, 0] - rp[:, :, 1]) + 1).long()
+    return mv, shares, ok1, ctl, ok10
+
+
 def loss(reply, ctl_logits, mv, shares, ok1, ctl, ok10):
     """Reply: cross-entropy against the searched shares; control: cross-entropy per square."""
     logp = reply.float().log_softmax(1).gather(1, (mv & 63) * 64 + ((mv >> 6) & 63))

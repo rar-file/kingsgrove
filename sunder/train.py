@@ -34,6 +34,7 @@ ap.add_argument("--games", type=int, default=300, help="games in each Elo check"
 ap.add_argument("--fp8", action=argparse.BooleanOptionalAction, default=None,
                 help="self-play with the FP8 net, each round one CUDA graph (1.5x the moves, same games as unrecorded); on by default for nets 256 wide or more")
 ap.add_argument("--serve", help="HOST:PORT to take self-play games from other PCs (sunder/v2/worker.py), e.g. 100.73.177.8:8096")
+ap.add_argument("--future", action=argparse.BooleanOptionalAction, default=True, help="training-only heads: the opponent's reply, and who controls each square 10 half-moves on (beat no heads by +43 +/- 30); dropped from every saved net")
 ap.add_argument("--gentle", action=argparse.BooleanOptionalAction, default=True, help="BelowNormal priority, a 6 GB card budget, breaks while someone is at the PC")
 a = ap.parse_args()
 if a.gentle:
@@ -64,12 +65,19 @@ def main():
     net = SunderNet(a.size).cuda()
     smooth = SunderNet(a.size).cuda()                                    # a running average of the weights: steadier, and what plays
     player = SunderNet(a.size).cuda().half().eval()
+    if a.future:
+        import future as FU
+        from rules import rule_planes
+        FU.add(net); FU.add(smooth); rules = torch.compile(rule_planes)
+    plain = (lambda d: FU.strip(d)) if a.future else (lambda d: d)       # what gets saved and played: the net without training-only heads
     decay = [p for p in net.parameters() if p.ndim == 2]
     rest = [p for p in net.parameters() if p.ndim != 2]
     opt = torch.optim.AdamW([{"params": decay, "weight_decay": 0.01}, {"params": rest, "weight_decay": 0.0}], lr=a.lr, betas=(0.9, 0.98), fused=True)
     st = {"gen": 0, "step": 0, "elo": 0.0, "moves": 0, "games": 0, "hours": 0.0}
     old = torch.load(at("trainer.pt"), map_location="cuda", weights_only=True) if os.path.exists(at("trainer.pt")) else None
     if old:
+        if a.future != ("fsrc.weight" in old["net"]):
+            raise SystemExit(f"This run was started {'without' if a.future else 'with'} the future heads: carry on with {'--no-future' if a.future else '--future'}.")
         net.load_state_dict(old["net"]); smooth.load_state_dict(old["smooth"]); opt.load_state_dict(old["opt"]); st = old["state"]
         if "rung" not in st and os.path.exists(at("elo.jsonl")):         # runs from before the ladder only ever played 1320
             with open(at("elo.jsonl")) as f:
@@ -78,6 +86,9 @@ def main():
         smooth.load_state_dict(net.state_dict())
 
     trainee = type("Compiled", (), {"heads": staticmethod(torch.compile(net.heads))})       # the same sums, 1.2x faster
+    if a.future:                                                         # one trunk, six answers: the first four go to the usual losses
+        full, keep = torch.compile(lambda z: FU.run(net, z)), []
+        trainee.heads = staticmethod(lambda z: keep.append(full(z)) or keep[-1][:4])
     fp8 = a.fp8 if a.fp8 is not None else net.d >= 256
     if fp8:
         sys.path.insert(1, os.path.join(HERE, "v2")); from fast import FastNet, sample
@@ -86,14 +97,13 @@ def main():
 
     @torch.no_grad()
     def publish():
-        for p, q in zip(player.parameters(), smooth.parameters()):
-            p.copy_(q)
+        player.load_state_dict(plain(smooth.state_dict()))
         if fp8 and sp is not None:                                       # the FP8 copies are rewritten in place: the one recording stays valid
             sp.s.net.refresh(calib)
 
     publish()
     if not old:
-        save(at("gen_0000.pt"), {"size": a.size, "net": smooth.state_dict(), "gen": 0})
+        save(at("gen_0000.pt"), {"size": a.size, "net": plain(smooth.state_dict()), "gen": 0})
     sp = SelfPlay(FastNet(player, calib, chunk=96) if fp8 else torch.compile(player), Tables(os.path.join(HERE, "..", "syzygy")),     # recorded once, below, for the whole run
                   slots=a.slots, deep=a.deep, fast=a.fast, seed=1000 + st["step"])
     if fp8:
@@ -129,12 +139,15 @@ def main():
             net.train()
             acc = torch.zeros(5, device="cuda")
             for _ in range(int(owed)):
-                pos, res, left, mv, pr, ok = sp.sample(a.batch)
+                pos, res, left, mv, pr, ok, idx = sp.sample(a.batch, index=True)
                 s = K.to_bytes(pos)
                 x = planes(s, torch.float32)
                 turn = (torch.rand(len(s), device="cuda") < 0.5) & (s[:, 64:68] == 0).all(1)          # chess is the same in a mirror
                 x = torch.where(turn[:, None, None], x.view(-1, 8, 8, 18).flip(2).reshape(-1, 64, 18), x)
                 mv = torch.where(turn[:, None], mv ^ 0b000111000111, mv)
+                if a.future:
+                    fmv, fsh, fok1, fctl, fok10 = FU.ring_targets(sp, idx, K.to_bytes, planes, rules)
+                    fmv = torch.where(turn[:, None], fmv ^ 0b000111000111, fmv); fctl = torch.where(turn[:, None], fctl.view(-1, 8, 8).flip(2).reshape(-1, 64), fctl)
                 for g in opt.param_groups:
                     g["lr"] = a.lr * min(1, (st["step"] + 1) / 1000)
                 opt.zero_grad(set_to_none=True)
@@ -151,6 +164,9 @@ def main():
                         value, pol, under, length, gap = losses(trainee, x[j], res[j], left[j], mv[j], pr[j], ok[j])
                         if not cv: value = value.nan_to_num(0.0) * 0              # no known results in this piece
                         total = wv * value + wp * (pol + under) + 0.1 * wl * length
+                        if a.future:                                     # weight 0.25 as tested; each piece by its share of the batch
+                            fr, fc = FU.loss(keep[0][4], keep[0][5], fmv[j], fsh[j], fok1[j], fctl[j], fok10[j]); keep.clear()
+                            total = total + 0.25 * (fr + fc) * len(x[j]) / len(x)
                     total.backward()
                     part += torch.stack([wv * value.detach(), wp * pol.detach(), wp * under.detach(), wl * length.detach(), wp * gap.detach()])
                 torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
@@ -185,7 +201,7 @@ def main():
         if (time.time() - last_gen > a.gen_minutes * 60 or stop) and st["step"] > 0:
             st["gen"] += 1
             name = at(f"gen_{st['gen']:04d}.pt")
-            save(name, {"size": a.size, "net": smooth.state_dict(), "gen": st["gen"]})
+            save(name, {"size": a.size, "net": plain(smooth.state_dict()), "gen": st["gen"]})
             check(st, name)
             keep, keep_p = min(int(sp.head[0]), sp.R), min(int(sp.head[1]), sp.RP)
             if int(sp.head[0]) <= sp.R and int(sp.head[1]) <= sp.RP:     # simple while the buffers haven't wrapped round

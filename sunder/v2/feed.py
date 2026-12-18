@@ -95,7 +95,7 @@ class Feed:
 
     def publish(self, size, net, step, gen):
         """New weights for the workers (FP16, so ~2 bytes a weight)."""
-        self.weights = pack({"size": size, "net": {k: v.detach().half().cpu() for k, v in net.state_dict().items()}, "step": step, "gen": gen})
+        self.weights = pack({"size": size, "net": {k: v.detach().half().cpu() for k, v in net.state_dict().items() if k.split(".")[0] not in ("fsrc", "fdst", "fctl")}, "step": step, "gen": gen})
         self.version = f'{{"step": {step}, "gen": {gen}, "size": "{size}", "time": {time.time():.0f}}}'.encode()
 
     def drain(self, sp):
