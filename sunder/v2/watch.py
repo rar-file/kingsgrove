@@ -106,7 +106,7 @@ def main():
     lock = at("watch.lock")                                              # one checker per run: a resumed run may find the last one still finishing
     if os.path.exists(lock):
         with open(lock) as f: other = int(f.read().strip() or 0)
-        if other != os.getpid() and alive(other) and other: return
+        while other and other != os.getpid() and alive(other): time.sleep(5)   # let it finish its check, then take over
     with open(lock, "w") as f: f.write(str(os.getpid()))
     calm(a.gb)
     torch.backends.cuda.matmul.allow_tf32 = True
