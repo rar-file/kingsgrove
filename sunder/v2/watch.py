@@ -2,7 +2,7 @@
 
     python sunder/v2/watch.py --run runs/v2          (train.py starts this itself unless --checks inline)
 Every new generation the run saves plays the newest one checked before it (normally the last generation), with the FP8
-net, a random mover early on and the Stockfish ladder every third generation, exactly as the inline check did. Rows go
+net, a random mover early on and the Stockfish ladder every third check (--every N checks every Nth generation), exactly as the inline check did. Rows go
 to elo.jsonl in the same format, with "vs" naming the opponent generation. It measures only: nothing here reaches training.
 Ends when the training process it was started by has gone and nothing is left to check.
 """
@@ -21,6 +21,7 @@ ap.add_argument("--run", required=True)
 ap.add_argument("--games", type=int, default=200, help="games against the previous generation (300 gave +/- 26; 200 gives about +/- 32)")
 ap.add_argument("--parent", type=int, default=0, help="the training process: stop once it has gone and every generation is checked")
 ap.add_argument("--gb", type=float, default=1.5, help="card memory for this process")
+ap.add_argument("--every", type=int, default=1, help="check every Nth generation: each check halves self-play for a few minutes")
 a = ap.parse_args()
 LADDER = [1320, 1600, 2000, 2400, 2800, None]                            # as in train.py: a step up after every clean sweep
 at = lambda name: os.path.join(a.run, name)
@@ -73,7 +74,7 @@ def check(g, prev, done):
     if g <= 3:
         r = match(me, RandomPlayer(g), 100, seed=g); row["vs_random"] = r; text += f"; vs a random mover +{r[0]} ={r[1]} -{r[2]}"
     del me; torch.cuda.empty_cache()
-    if g % 3 == 0:
+    if g // (3 * a.every) > prev // (3 * a.every):                       # Stockfish every third check, even when generations are skipped
         deep, _ = player(at(f"gen_{g:04d}.pt"), 20, nodes=800, picks=16)
         sfs = [x for d in done if "vs_sf" in d for x in d["vs_sf"]]      # the ladder carries on from the last level played
         rung = LADDER.index(sfs[-1]["level"]) if sfs else 0
@@ -115,7 +116,7 @@ def main():
         done = rows()
         checked = {d["gen"] for d in done}
         todo = [g for g in gens() if g > max(checked | {0})]
-        if todo:
+        if todo and (todo[-1] - max(checked | {0}) >= a.every or not alive(a.parent)):
             g = todo[-1]                                                 # behind? skip to the newest; the ladder chains through whatever was checked
             check(g, max(checked | {0}), done)
             continue

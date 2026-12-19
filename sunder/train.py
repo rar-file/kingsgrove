@@ -36,6 +36,7 @@ ap.add_argument("--fp8", action=argparse.BooleanOptionalAction, default=None,
 ap.add_argument("--serve", help="HOST:PORT to take self-play games from other PCs (sunder/v2/worker.py), e.g. 100.73.177.8:8096")
 ap.add_argument("--future", action=argparse.BooleanOptionalAction, default=True, help="training-only heads: the opponent's reply, and who controls each square 10 half-moves on (beat no heads by +43 +/- 30); dropped from every saved net")
 ap.add_argument("--checks", choices=["separate", "inline"], default="separate", help="Elo checks in their own process (sunder/v2/watch.py, FP8, alongside training) or the old way, with training paused for them")
+ap.add_argument("--check-every", type=int, default=2, help="with separate checks: check every Nth generation (each check halves self-play for a few minutes)")
 ap.add_argument("--gentle", action=argparse.BooleanOptionalAction, default=True, help="BelowNormal priority, a 6 GB card budget, breaks while someone is at the PC")
 a = ap.parse_args()
 if a.gentle:
@@ -124,7 +125,7 @@ def main():
         sys.path.insert(1, os.path.join(HERE, "v2")); from feed import Feed; from fast import sample as fsample
         feed = Feed(a.serve, say, fsample()); feed.publish(a.size, smooth, st["step"], st["gen"])
     if a.checks == "separate":                                           # it ends by itself once this process has gone and every generation is checked
-        subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "v2", "watch.py"), "--run", a.run, "--parent", str(os.getpid())],
+        subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "v2", "watch.py"), "--run", a.run, "--parent", str(os.getpid()), "--every", str(a.check_every)],
                          stdout=subprocess.DEVNULL, stderr=open(at("watch_errors.txt"), "a"), cwd=os.path.dirname(HERE))
     t0 = last_gen = last_say = last_feed = time.time()
     last, owed, sums, count = sp.counts(), 0.0, [0.0] * 5, 0
