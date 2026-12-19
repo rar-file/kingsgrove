@@ -18,7 +18,7 @@ sys.path.insert(1, os.path.join(HERE, "v2")); from gentle import breathe, calm
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--run", default=os.path.join(HERE, "..", "runs", "main"))
-ap.add_argument("--hours", type=float, default=8)
+ap.add_argument("--hours", type=float, default=8, help="training hours for the whole run: a resumed run stops at the same total")
 ap.add_argument("--size", default="medium")
 ap.add_argument("--slots", type=int, default=4096)
 ap.add_argument("--deep", type=int, default=256)
@@ -202,7 +202,7 @@ def main():
         st["moves"], st["games"], st["hours"] = base_moves + c["moves"], base_games + c["games"], base_hours + (time.time() - t0) / 3600
         # keep "surprising" rare enough to mean something, however good or bad the net is
         kl, dv = (float(v) for v in sp.tally[:2] / max(1, c["deep"] - said["deep"]))
-        stop = os.path.exists(at("STOP")) or time.time() - t0 > a.hours * 3600
+        stop = os.path.exists(at("STOP")) or st["hours"] > a.hours                 # --hours is the whole run, restarts included
         if time.time() - last_say > 60 or stop:
             dt, d = time.time() - last_say, {k: c[k] - said[k] - away[k] for k in c}            # this PC's games only
             if not math.isfinite(sum(sums)):
