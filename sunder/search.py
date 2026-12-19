@@ -146,11 +146,13 @@ class Search:
         self.waiting.append((self.rounds, e, slot))
 
     @torch.inference_mode()
-    def run(self, states, history=None, nodes=None, rounds=None, seconds=None, stop=None, talk=None):
-        """Search every tree. Stops after `rounds`, when the trees reach `nodes`, or when time is up."""
+    def run(self, states, history=None, nodes=None, rounds=None, seconds=None, stop=None, talk=None, warm=None):
+        """Search every tree. Stops after `rounds`, when the trees reach `nodes`, or when time is up.
+        warm: called right after the roots are set up, to put an earlier tree back in place (sunder/v2/carry.py)."""
         t0 = time.perf_counter()
         self.solved = False
         self.start(states, history, nodes)
+        if warm: warm(self)
         most, told = rounds or 1 << 30, t0
         goal = min(nodes or self.C, self.C)
         while self.rounds < most and not self.solved:

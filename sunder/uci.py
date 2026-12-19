@@ -24,6 +24,7 @@ class Engine:
             sys.path.insert(1, os.path.join(HERE, "v2")); from fast import FastNet, sample; from whole import attach
             attach(self.s, FastNet(self.net, sample()))                  # the search's own steps are recorded too: same answers, about 10% more positions
         self.tb, self.stop = chess.syzygy.open_tablebase(os.path.join(HERE, "..", "syzygy")), threading.Event()
+        self.last = None                                                  # (position after our move, our move, its node): the next search starts from there
         self.s.run(self.state(chess.Board()), nodes=20_000)
 
     def state(self, b): return torch.frombuffer(bytearray(ref.encode(b.fen())[0]), dtype=torch.int8).view(1, 70).cuda()
@@ -58,9 +59,31 @@ class Engine:
         while c.move_stack and c.halfmove_clock > 0:
             c.pop(); past.append((ref.encode(c.fen())[0], int(c.turn != b.turn)))
         black = b.turn == chess.BLACK
-        r = self.s.run(self.state(b), [past], nodes=nodes, seconds=seconds, stop=self.stop.is_set, talk=talk).report(); t = self.s.roots()
+        r = self.s.run(self.state(b), [past], nodes=nodes, seconds=seconds, stop=self.stop.is_set, talk=talk, warm=self.reuse(b, nodes)).report(); t = self.s.roots()
+        if r["line"]:
+            hit = (t["move"][0] == r["line"][0]).nonzero()
+            node = int(t["node"][0][hit[0, 0]]) if len(hit) else -1
+            after = b.copy(); after.push_uci(ref.move_name(r["line"][0], black))
+            self.last = (after.fen(), ref.move_name(r["line"][0], black), node) if node >= 0 else None
         cands = {ref.move_name(m, black): (q, n) for m, q, n in zip(t["move"][0].tolist(), t["q"][0].tolist(), t["N"][0].tolist()) if m >= 0}
         return (ref.move_name(r["line"][0], black) if r["line"] else next((m.uci() for m in b.legal_moves), None)), r, cands
+
+    def reuse(self, b, nodes):
+        """Tree reuse (+102 +/- 29 at equal positions searched): if this is our move after our last move and one reply,
+        keep the subtree under them. Read now, before the new search overwrites the old tree; put back once it has started."""
+        if not self.last or len(b.move_stack) < 2: return None
+        c = b.copy(); reply = c.pop(); ours = c.pop(); c.push(ours)
+        if ours.uci() != self.last[1] or c.fen() != self.last[0]: return None
+        sys.path.insert(1, os.path.join(HERE, "v2")); import carry
+        snap = carry.snapshot(self.s); black = b.turn == chess.WHITE    # at the child, the other side was to move
+        g = carry.target(self.s, snap, self.last[2], lambda m: ref.move_name(m, black) == reply.uci())
+        if g < 0: return None
+
+        def warm(s):
+            kept = int(carry.transplant(s, snap, [g])[0])
+            s.limit.fill_(min(s.C, kept - 1 + nodes) if nodes else s.C)
+            s.used, s.deep = kept, int(s.depth[:kept].max())
+        return warm
 
     def go(self, b, seconds=None, nodes=None):
         t = self.table_move(b)
