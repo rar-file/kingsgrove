@@ -99,15 +99,18 @@ class Feed:
         self.version = f'{{"step": {step}, "gen": {gen}, "size": "{size}", "time": {time.time():.0f}}}'.encode()
 
     def drain(self, sp):
-        """Write every waiting chunk into the self-play ring. Only call it from the training loop."""
+        """Write every waiting chunk into the self-play ring. Only call it from the training loop.
+        Returns what those games added to the shared counters (games, moves, ...), so the log can keep this PC's own figures apart."""
+        added = {}
         while True:
             try:
                 who, c = self.chunks.get_nowait()
             except queue.Empty:
-                return
+                return added
             from kernels import to_bytes
             boards = to_bytes(c["boards"].cuda()).tolist() if len(c["boards"]) else []
             sp.take(c, c["jobs"].tolist(), boards)
+            for k, v in zip(sp.SHARED, c["counts"].tolist()): added[sp.HEADS[k]] = added.get(sp.HEADS[k], 0) + v
             self.got += len(c["rpos"])
             self.say(f"took {len(c['rpos']):,} positions ({int(c['counts'][0])} games) from {who}; {self.got:,} from other PCs so far")
 

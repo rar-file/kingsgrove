@@ -5,7 +5,7 @@ Create a file called STOP in the run folder to finish cleanly. Progress is in lo
 
 The only teachers are the rules of chess and the Syzygy tables. Stockfish is used to measure strength, never to train.
 """
-import argparse, json, math, os, sys, time
+import argparse, json, math, os, subprocess, sys, time
 
 import torch
 
@@ -35,6 +35,7 @@ ap.add_argument("--fp8", action=argparse.BooleanOptionalAction, default=None,
                 help="self-play with the FP8 net, each round one CUDA graph (1.5x the moves, same games as unrecorded); on by default for nets 256 wide or more")
 ap.add_argument("--serve", help="HOST:PORT to take self-play games from other PCs (sunder/v2/worker.py), e.g. 100.73.177.8:8096")
 ap.add_argument("--future", action=argparse.BooleanOptionalAction, default=True, help="training-only heads: the opponent's reply, and who controls each square 10 half-moves on (beat no heads by +43 +/- 30); dropped from every saved net")
+ap.add_argument("--checks", choices=["separate", "inline"], default="separate", help="Elo checks in their own process (sunder/v2/watch.py, FP8, alongside training) or the old way, with training paused for them")
 ap.add_argument("--gentle", action=argparse.BooleanOptionalAction, default=True, help="BelowNormal priority, a 6 GB card budget, breaks while someone is at the PC")
 a = ap.parse_args()
 if a.gentle:
@@ -122,15 +123,20 @@ def main():
     if a.serve:
         sys.path.insert(1, os.path.join(HERE, "v2")); from feed import Feed; from fast import sample as fsample
         feed = Feed(a.serve, say, fsample()); feed.publish(a.size, smooth, st["step"], st["gen"])
+    if a.checks == "separate":                                           # it ends by itself once this process has gone and every generation is checked
+        subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "v2", "watch.py"), "--run", a.run, "--parent", str(os.getpid())],
+                         stdout=subprocess.DEVNULL, stderr=open(at("watch_errors.txt"), "a"), cwd=os.path.dirname(HERE))
     t0 = last_gen = last_say = last_feed = time.time()
     last, owed, sums, count = sp.counts(), 0.0, [0.0] * 5, 0
     base_moves, base_games, base_hours = st["moves"] - last["moves"], st["games"] - last["games"], st["hours"]
     said, kl_at = dict(last), 0.0
+    away = {k: 0 for k in sp.HEADS}                                      # what other PCs' games added to the counters since the last line
     while True:
         busy = time.time()
         c = sp.play(a.rounds)
         if feed:
-            feed.drain(sp); c = sp.counts()                              # other PCs' games join the ring here, between rounds
+            for k, v in feed.drain(sp).items(): away[k] += v
+            c = sp.counts()                              # other PCs' games join the ring here, between rounds
             if time.time() - last_feed > 600:
                 feed.publish(a.size, smooth, st["step"], st["gen"]); last_feed = time.time()
         fresh, last = c["positions"] - last["positions"], c
@@ -187,22 +193,24 @@ def main():
         kl, dv = (float(v) for v in sp.tally[:2] / max(1, c["deep"] - said["deep"]))
         stop = os.path.exists(at("STOP")) or time.time() - t0 > a.hours * 3600
         if time.time() - last_say > 60 or stop:
-            dt, d = time.time() - last_say, {k: c[k] - said[k] for k in c}
+            dt, d = time.time() - last_say, {k: c[k] - said[k] - away[k] for k in c}            # this PC's games only
             if not math.isfinite(sum(sums)):
                 raise SystemExit("The losses are no longer numbers. Stopping before this gets saved.")
             m = [v / max(1, count) for v in sums]
             g = max(1, d["games"])
             say(f"gen {st['gen']}+  step {st['step']:,}  {d['moves'] / dt:,.0f} moves/s  {d['games'] / dt:.1f} games/s, {d['plies'] / g:.0f} plies each  "
                 f"mate {100 * d['mates'] / g:.0f}% draw {100 * d['draws'] / g:.0f}% (too long {100 * d['long'] / g:.0f}%) tables {100 * d['table'] / g:.0f}%  from surprises {100 * d['from_surprise'] / g:.0f}%  |  "
-                f"result loss {m[0]:.3f}  policy gap {m[4]:.3f}  length {m[3]:.3f}  |  search moved score {dv:.2f}, policy {kl:.2f}; surprises {100 * d['surprises'] / max(1, d['deep']):.0f}%")
+                f"result loss {m[0]:.3f}  policy gap {m[4]:.3f}  length {m[3]:.3f}  |  search moved score {dv:.2f}, policy {kl:.2f}; surprises {100 * d['surprises'] / max(1, d['deep']):.0f}%"
+                + (f"  |  other PCs {away['moves'] / dt:,.0f} moves/s, {away['games']} games" if feed else ""))
             if d["deep"]:
                 sp.set_surprise(max(0.3, 2.0 * kl))
-            sp.tally.zero_(); said, sums, count, last_say = dict(c), [0.0] * 5, 0, time.time()
+            sp.tally.zero_(); said, sums, count, last_say = dict(c), [0.0] * 5, 0, time.time(); away = dict.fromkeys(away, 0)
         if (time.time() - last_gen > a.gen_minutes * 60 or stop) and st["step"] > 0:
             st["gen"] += 1
             name = at(f"gen_{st['gen']:04d}.pt")
-            save(name, {"size": a.size, "net": plain(smooth.state_dict()), "gen": st["gen"]})
-            check(st, name)
+            save(name, {"size": a.size, "net": plain(smooth.state_dict()), "gen": st["gen"], "hours": round(st["hours"], 2), "moves": st["moves"], "games": st["games"], "steps": st["step"]})
+            if a.checks == "inline":
+                check(st, name)
             keep, keep_p = min(int(sp.head[0]), sp.R), min(int(sp.head[1]), sp.RP)
             if int(sp.head[0]) <= sp.R and int(sp.head[1]) <= sp.RP:     # simple while the buffers haven't wrapped round
                 ring = {"rpos": sp.rpos[:keep], "rres": sp.rres[:keep], "rleft": sp.rleft[:keep], "rpol": sp.rpol[:keep], "rmove": sp.rmove[:keep_p], "rprob": sp.rprob[:keep_p]}
@@ -217,7 +225,8 @@ def main():
             del ring
             torch.cuda.empty_cache()
             last_gen = last_say = time.time()
-            said = sp.counts(); sp.tally.zero_()
+            said = sp.counts(); sp.tally.zero_(); away = dict.fromkeys(away, 0)
+            say(f"saved generation {st['gen']} (step {st['step']:,}); most card memory held so far {torch.cuda.max_memory_reserved() / 2 ** 30:.2f} GB")
         if stop:
             say(f"most card memory held: {torch.cuda.max_memory_reserved() / 2 ** 30:.2f} GB")
             if feed:
