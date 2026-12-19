@@ -332,7 +332,7 @@ table.list tr:focus-within td,table.list tbody tr:hover td{background:var(--navy
         <tbody id="binRows"></tbody>
       </table>
     </div>
-    <div class="statusbar"><span>12 object(s)</span><span>Some may be restored after retests</span></div>
+    <div class="statusbar"><span>16 object(s)</span><span>Some may be restored after retests</span></div>
   </section>
 </div>
 
@@ -1013,7 +1013,11 @@ table.list tr:focus-within td,table.list tbody tr:hover td{background:var(--navy
     ['fp8_train', 'Training in FP8', '—', 'the loss went NaN'],
     ['muon', 'Muon optimizer instead of AdamW', '−676 ± 127', 'worse, despite a similar exam'],
     ['rule_planes', 'Exact attack and pin inputs', '—', 'no gain on the exam'],
-    ['td_blend', 'Value target: result + score 6 plies on', '−10 ± 29', 'not proven']
+    ['td_blend', 'Value target: result + score 6 plies on', '−10 ± 29', 'not proven'],
+    ['q_head', 'Per-move Q head (perfect-guess ceiling)', '+28 ± 30', 'even the ceiling isn't proven'],
+    ['value_head', 'Value head reading every square', '—', 'worse on the exam (memorises)'],
+    ['heads_12', '12 attention heads of 32', '—', 'under 1% better on the exam'],
+    ['smolgen_256', 'Smolgen summary 64 -> 256', '—', 'no better on the exam']
   ];
   $('binRows').innerHTML = BIN.map(function(r){
     return '<tr tabindex="0"><td><svg aria-hidden="true"><use href="#i-doc"/></svg>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td class="' +

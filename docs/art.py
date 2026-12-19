@@ -525,7 +525,11 @@ BIN = (("early_exit", "Stop the net after layer 2", "+21 ± 41", "not proven"),
        ("fp8_train", "Training in FP8", "—", "the loss went NaN"),
        ("muon", "Muon optimizer instead of AdamW", "−676 ± 127", "worse, despite a similar exam"),
        ("rule_planes", "Exact attack and pin inputs", "—", "no gain on the exam"),
-       ("td_blend", "Value target: result + score 6 plies on", "−10 ± 29", "not proven"))
+       ("td_blend", "Value target: result + score 6 plies on", "−10 ± 29", "not proven"),
+       ("q_head", "Per-move Q head (perfect-guess ceiling)", "+28 ± 30", "even the ceiling isn't proven"),
+       ("value_head", "Value head reading every square", "—", "worse on the exam (memorises)"),
+       ("heads_12", "12 attention heads of 32", "—", "under 1% better on the exam"),
+       ("smolgen_256", "Smolgen summary 64 -> 256", "—", "no better on the exam"))
 
 
 def recycle():
@@ -562,7 +566,8 @@ def recycle():
              "Blended minimax backup N0 16: −12 ± 29; N0 64: +12 ± 27. Power-mean backup: −29 ± 28. Exact draw limits: −16 ± 29. "
              "CPU tactical checker: noticed only 15% of the engine's blunders. Volatility-scaled heat 0.5: −12 ± 30; 1.0: −46 ± 29. "
              "Training in FP8: the loss went NaN. Muon optimizer: −676 ± 127. Exact attack and pin inputs: no gain on the exam. "
-             "Value target blending the result with the score 6 plies on: −10 ± 29. Some may be restored after retests.")
+             "Value target blending the result with the score 6 plies on: −10 ± 29. Per-move Q head, even as a perfect guess: +28 ± 30. "
+             "Value head reading every square, 12 heads of 32, Smolgen summary 256: no better on the exam. Some may be restored after retests.")
     return svg(W, H, label, b, "Recycle Bin")
 
 

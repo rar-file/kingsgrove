@@ -68,7 +68,7 @@ Ratings are on Stockfish's own `UCI_Elo` scale, from real-time games at 0.25 s a
 ## What didn't work
 
 <p align="center">
-  <img src="docs/bin.svg" alt="The Recycle Bin: early exit after layer 2 +21 ± 41; blended minimax backup N0 16 −12 ± 29 and N0 64 +12 ± 27; power-mean backup −29 ± 28; exact draw limits −16 ± 29; CPU tactical checker noticed only 15% of the blunders; volatility-scaled heat 0.5 −12 ± 30 and 1.0 −46 ± 29; training in FP8, the loss went NaN; Muon optimizer instead of AdamW −676 ± 127; exact attack and pin inputs, no gain on the exam; value target blending the result with the score 6 plies on −10 ± 29." width="100%">
+  <img src="docs/bin.svg" alt="The Recycle Bin: early exit after layer 2 +21 ± 41; blended minimax backup N0 16 −12 ± 29 and N0 64 +12 ± 27; power-mean backup −29 ± 28; exact draw limits −16 ± 29; CPU tactical checker noticed only 15% of the blunders; volatility-scaled heat 0.5 −12 ± 30 and 1.0 −46 ± 29; training in FP8, the loss went NaN; Muon optimizer instead of AdamW −676 ± 127; exact attack and pin inputs, no gain on the exam; value target blending the result with the score 6 plies on −10 ± 29; per-move Q head, even as a perfect guess, +28 ± 30; value head reading every square, 12 attention heads of 32 and a 256-wide Smolgen summary, no better on the exam." width="100%">
 </p>
 
 Ideas that didn't prove themselves go in the bin, with their numbers. Some may be restored after retests.
