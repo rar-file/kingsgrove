@@ -529,7 +529,8 @@ BIN = (("early_exit", "Stop the net after layer 2", "+21 ± 41", "not proven"),
        ("q_head", "Per-move Q head (perfect-guess ceiling)", "+28 ± 30", "even the ceiling isn't proven"),
        ("value_head", "Value head reading every square", "—", "worse on the exam (memorises)"),
        ("heads_12", "12 attention heads of 32", "—", "under 1% better on the exam"),
-       ("smolgen_256", "Smolgen summary 64 -> 256", "—", "no better on the exam"))
+       ("smolgen_256", "Smolgen summary 64 -> 256", "—", "no better on the exam"),
+       ("smart_prune", "Stop searching once the move is settled", "—", "saved only 4.7% of the work"))
 
 
 def recycle():
