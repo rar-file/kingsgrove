@@ -131,8 +131,18 @@ def main():
     base_moves, base_games, base_hours = st["moves"] - last["moves"], st["games"] - last["games"], st["hours"]
     said, kl_at = dict(last), 0.0
     away = {k: 0 for k in sp.HEADS}                                      # what other PCs' games added to the counters since the last line
+    knobs_at = 0.0
     while True:
         busy = time.time()
+        if os.path.exists(at("knobs.json")) and os.path.getmtime(at("knobs.json")) != knobs_at:      # change reuse or lr without a restart
+            knobs_at = os.path.getmtime(at("knobs.json"))
+            try:
+                with open(at("knobs.json")) as f: k = json.load(f)
+                for name in ("reuse", "lr"):
+                    if name in k: setattr(a, name, float(k[name]))
+                say(f"knobs.json read: reuse {a.reuse:g}, lr {a.lr:g}")
+            except (OSError, ValueError) as e:
+                say(f"knobs.json not read ({e}); carrying on as before")
         c = sp.play(a.rounds)
         if feed:
             for k, v in feed.drain(sp).items(): away[k] += v
