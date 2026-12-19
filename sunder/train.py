@@ -87,8 +87,8 @@ def main():
 
     trainee = type("Compiled", (), {"heads": staticmethod(torch.compile(net.heads))})       # the same sums, 1.2x faster
     if a.future:                                                         # one trunk, six answers: the first four go to the usual losses
-        full, keep = torch.compile(lambda z: FU.run(net, z)), []
-        trainee.heads = staticmethod(lambda z: keep.append(full(z)) or keep[-1][:4])
+        full, outs = torch.compile(lambda z: FU.run(net, z)), []
+        trainee.heads = staticmethod(lambda z: outs.append(full(z)) or outs[-1][:4])
     fp8 = a.fp8 if a.fp8 is not None else net.d >= 256
     if fp8:
         sys.path.insert(1, os.path.join(HERE, "v2")); from fast import FastNet, sample
@@ -165,7 +165,7 @@ def main():
                         if not cv: value = value.nan_to_num(0.0) * 0              # no known results in this piece
                         total = wv * value + wp * (pol + under) + 0.1 * wl * length
                         if a.future:                                     # weight 0.25 as tested; each piece by its share of the batch
-                            fr, fc = FU.loss(keep[0][4], keep[0][5], fmv[j], fsh[j], fok1[j], fctl[j], fok10[j]); keep.clear()
+                            fr, fc = FU.loss(outs[0][4], outs[0][5], fmv[j], fsh[j], fok1[j], fctl[j], fok10[j]); outs.clear()
                             total = total + 0.25 * (fr + fc) * len(x[j]) / len(x)
                     total.backward()
                     part += torch.stack([wv * value.detach(), wp * pol.detach(), wp * under.detach(), wl * length.detach(), wp * gap.detach()])
