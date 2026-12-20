@@ -8,7 +8,7 @@ without them, games that reach 5 men are sent unfinished and the training PC loo
 Ctrl+C stops at once: one quick try (5 s at most) to send what is finished, then out. Ctrl+C again skips even that.
 Nothing is written to disk here, so nothing can be left half-written.
 """
-import argparse, json, os, signal, sys, time, urllib.request
+import argparse, gc, json, os, signal, sys, time, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE)]
 
 ap = argparse.ArgumentParser()
@@ -21,6 +21,8 @@ ap.add_argument("--tables", default=os.path.join(HERE, "..", "..", "syzygy"), he
 ap.add_argument("--send-every", type=float, default=300, help="seconds between uploads")
 ap.add_argument("--check-every", type=float, default=600, help="seconds between looks for new weights")
 ap.add_argument("--minutes", type=float, default=0, help="stop after this long (0: until Ctrl+C)")
+ap.add_argument("--tune", default="", help="try these games-at-once counts first (e.g. 1024,2048,4096,8192) and play with the fastest")
+ap.add_argument("--tune-seconds", type=float, default=60, help="how long each --tune setting is measured")
 a = ap.parse_args()
 
 if os.name == "nt":                                                      # BelowNormal priority
@@ -89,9 +91,26 @@ def main():
     calib = feed.unpack(get("/sample")).cuda()
     player = SunderNet(size).cuda().half().eval(); player.load_state_dict(state)
     tables = selfplay.Tables(a.tables) if os.path.isdir(a.tables) and os.listdir(a.tables) else NoTables()
-    sp = Worker(FastNet(player, calib, chunk=96), tables, slots=a.slots, deep=a.deep, fast=a.fast, keep=600_000, keep_policy=200_000,
-                seed=int.from_bytes(os.urandom(4), "little"))
-    sp.record()
+    def make(n):
+        w = Worker(FastNet(player, calib, chunk=96), tables, slots=n, deep=a.deep, fast=a.fast, keep=600_000, keep_policy=200_000,
+                   seed=int.from_bytes(os.urandom(4), "little"))
+        w.record(); return w
+    if a.tune:                                                           # measure each size on this card; the games played here are only a test
+        best = (a.slots, -1.0)
+        for n in [int(x) for x in a.tune.split(",")]:
+            try:
+                w = make(n); w.play(32); torch.cuda.synchronize(); m0, t = w.counts()["moves"], time.time()
+                while time.time() - t < a.tune_seconds and not stopping: w.play(32)
+                torch.cuda.synchronize(); rate = (w.counts()["moves"] - m0) / (time.time() - t)
+            except torch.OutOfMemoryError:
+                rate = 0.0
+            print(f"  tune: {n:,} games at once -> {rate:,.0f} moves/s", flush=True)
+            w = None; gc.collect(); torch.cuda.empty_cache()
+            if rate > best[1]: best = (n, rate)
+            if stopping: print("stopped.", flush=True); return
+        a.slots = best[0]; print(f"  fastest: {a.slots:,} games at once ({best[1]:,.0f} moves/s)", flush=True)
+        if isinstance(tables, NoTables): tables.jobs.clear()             # table jobs from the test games point at positions that are gone
+    sp = make(a.slots)
     print(f"{size} net, step {step:,} (generation {gen}); {a.slots} games at once; endgame tables {'here' if not isinstance(tables, NoTables) else 'on the training PC'}; "
           f"card busy {100 * (1 - a.rest):.0f}% of the time, at most {a.vram:g} GB", flush=True)
     since, parts, jobs_at = sp.counts(), [], 0
