@@ -97,7 +97,7 @@ V2 is the same 384x8 net trained from zero on pure self-play and Syzygy, with ev
 
 ## On Lichess
 
-[KingsgroveBot](https://lichess.org/@/KingsgroveBot) plays rated games against other engine bots, rated from under 2000 to over 2800 (2261 in the middle). It has won 31 games, all against bots rated under 2400, and none of its 31 games against bots rated 2400 or more. It runs the 2560 net at about 5,000 to 20,000 positions a second, sharing the card with V2's training.
+[KingsgroveBot](https://lichess.org/@/KingsgroveBot) plays rated games against other engine bots, rated from under 2000 to over 2800 (2261 in the middle). All 31 of its wins are against bots rated under 2400; in 31 games against bots rated 2400 or more it has 1 draw and 30 losses. It runs the 2560 net at about 5,000 to 20,000 positions a second, sharing the card with V2's training.
 
 | Games | Won | Drawn | Lost | Blitz | Rapid |
 |---|---|---|---|---|---|
