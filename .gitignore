@@ -61,4 +61,3 @@ Thumbs.db
 desktop.ini
 
 # local-only tools, never in the repo
-sunder/overlay.py

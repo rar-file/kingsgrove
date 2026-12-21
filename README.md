@@ -4,6 +4,7 @@
 
 <p align="center">
   <img alt="rating 2560" src="https://img.shields.io/badge/rating-2560-000080?style=flat">
+  <a href="https://lichess.org/@/KingsgroveBot"><img alt="Lichess blitz 2204" src="https://img.shields.io/badge/lichess_blitz-2204-000080?style=flat"></a>
   <img alt="one RTX 5060 Ti" src="https://img.shields.io/badge/GPU-one_RTX_5060_Ti-008080?style=flat">
   <img alt="python 3.14" src="https://img.shields.io/badge/python-3.14-808080?style=flat">
   <img alt="Stockfish labels: 0" src="https://img.shields.io/badge/stockfish_labels-0-000080?style=flat">
@@ -13,6 +14,7 @@
 <p align="center">
   <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp;
   <a href="#results-so-far"><b>Results</b></a> &nbsp;·&nbsp;
+  <a href="#on-lichess"><b>Lichess</b></a> &nbsp;·&nbsp;
   <a href="#what-didnt-work"><b>Recycle Bin</b></a> &nbsp;·&nbsp;
   <a href="#play-it"><b>Play it</b></a> &nbsp;·&nbsp;
   <a href="#running-it"><b>Running it</b></a>
@@ -64,6 +66,18 @@ Ratings are on Stockfish's own `UCI_Elo` scale, from real-time games at 0.25 s a
 | Early exit after layer 2 | equal time, 200 games | +21 ± 41 | no |
 | Blended minimax scores (N0 16 / 64), power mean, exact draw limits | equal positions, 400 games each | -12, +12, -29, -16 (± 27 to 29) | no |
 | CPU tactical checker (C++, 12 half-moves in 0.2 s) | overrules on 1,500 real positions | changes 0.7% of moves; noticed only 15% of Kingsgrove's blunders | no |
+
+V2 proper, the 384x8 net trained from scratch on pure self-play, is training now. At generation 95, after 38,500 training steps, it was still 209 ± 39 Elo behind the 2560 net in a direct 400-game match. It had been 590 behind at generation 41.
+
+## On Lichess
+
+[KingsgroveBot](https://lichess.org/@/KingsgroveBot) plays rated games against other engine bots, most of them rated 2300 to 3000. It runs the 2560 net at about 5,000 to 20,000 positions a second, sharing the card with V2's training.
+
+| Games | Won | Drawn | Lost | Blitz | Rapid |
+|---|---|---|---|---|---|
+| 82 | 31 | 9 | 42 | 2204 | 2169 |
+
+Its first 11 games were all losses to bots rated 2320 to 2980; it won 31 of the next 71. Bot ratings on Lichess come from bot-against-bot games, so they don't line up with human ratings or with the `UCI_Elo` scale above.
 
 ## What didn't work
 
