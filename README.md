@@ -14,6 +14,7 @@
 <p align="center">
   <a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp;
   <a href="#results-so-far"><b>Results</b></a> &nbsp;·&nbsp;
+  <a href="#what-the-v2-run-taught-us"><b>Lessons</b></a> &nbsp;·&nbsp;
   <a href="#on-lichess"><b>Lichess</b></a> &nbsp;·&nbsp;
   <a href="#what-didnt-work"><b>Recycle Bin</b></a> &nbsp;·&nbsp;
   <a href="#play-it"><b>Play it</b></a> &nbsp;·&nbsp;
@@ -63,11 +64,36 @@ Ratings are on Stockfish's own `UCI_Elo` scale, from real-time games at 0.25 s a
 | 384x8 net against V1 | equal time, 200 games | +153 ± 48 | yes |
 | FP8 + CUDA graphs against FP16 + CUDA graphs | equal time, 200 games | +158 ± 45 | yes |
 | Search steps recorded as CUDA graphs | identical answers | +9% positions a second | yes |
+| Self-play with the FP8 net recorded as one CUDA graph a round | identical games | 1.5x moves a second | yes |
+| Tensor-core attention, then Smolgen fused into it | same distance from FP32 | self-play 1.18x, then 445 to 510 moves a second | yes |
+| `torch.compile` for training | same losses | 1.2x training steps | yes |
+| Learning rate 3e-3 against 1e-2 | equal time, 200 games | +207 ± 53 | yes |
+| Training-only "future" heads: the opponent's reply, and who controls each square 10 half-moves on | equal time, 400 games | +43 ± 30 | yes |
+| Tree reuse: each search starts from the subtree under the last two moves | equal new positions, 400 games | +102 ± 29 | yes |
 | Early exit after layer 2 | equal time, 200 games | +21 ± 41 | no |
 | Blended minimax scores (N0 16 / 64), power mean, exact draw limits | equal positions, 400 games each | -12, +12, -29, -16 (± 27 to 29) | no |
 | CPU tactical checker (C++, 12 half-moves in 0.2 s) | overrules on 1,500 real positions | changes 0.7% of moves; noticed only 15% of Kingsgrove's blunders | no |
 
-V2 proper, the 384x8 net trained from scratch on pure self-play, is training now. At generation 95, after 38,500 training steps, it was still 209 ± 39 Elo behind the 2560 net in a direct 400-game match. It had been 590 behind at generation 41.
+### V2: from scratch, on its own games only
+
+V2 is the same 384x8 net trained from zero on pure self-play and Syzygy, with every kept upgrade above. It is still training. Its progress against the 2560 net, in direct matches at 64 nodes a move:
+
+| V2 generation | Training steps | Against the 2560 net | Elo |
+|---|---|---|---|
+| 41 | 15,200 | +5 =3 −192 | −590 ± 158 |
+| 49 | 18,500 | +14 =3 −183 | −430 ± 94 |
+| 61 | 22,800 | +28 =9 −163 | −285 ± 64 |
+| 71 | 30,300 | +39 =7 −154 | −228 ± 58 |
+| 95 | 38,500 | +76 =33 −291 | −209 ± 39 |
+
+## What the V2 run taught us
+
+- **Training on each position too often makes the net memorise results.** With each position trained on about 6 times, generations 4 and 5 lost to generation 3 (−47 and −26): the value head scored games it had seen far better than new ones. Down to 2 times, it recovered by generation 18.
+- **Chained Elo flatters.** Each generation against the one before added up to about +100 from generation 71 to 95; a direct match against the 2560 net showed about +20. Progress is now judged by direct matches against a fixed opponent.
+- **A learning-rate drop mid-run didn't help.** Dropping 3e-3 to 1e-3 at generation 45 gave +111 over the next 3,600 training steps, against +203 over the 4,000 before it. It went back to 3e-3; learning-rate schedules need their own controlled test.
+- **More helper GPUs pay off; a deeper search on them didn't.** An RTX 4060 and a Google Colab L4 playing games over Tailscale (`sunder/v2/worker.py`) gave about 2.5x the self-play of one card. Making them search as deeply as the main PC gave no measurable gain: 0.011 Elo per training step against 0.017 with the lighter search, both within error.
+- **Elo checks belong in their own process.** Pausing training for them cost about 40% of the run; a separate FP8 checker on every second generation costs about 10%.
+- **Weakened Stockfish is a generous yardstick.** The 2560 comes from games against Stockfish's `UCI_Elo` levels, which make deliberate mistakes. On Lichess, against full-strength engine bots, the same net is rated about 2200.
 
 ## On Lichess
 
